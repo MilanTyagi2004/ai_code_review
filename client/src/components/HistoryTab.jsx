@@ -1,9 +1,30 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { History, Download, Trash2, Calendar, Clock, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { History, Download, Trash2, Search, RotateCw, ExternalLink } from 'lucide-react';
+
+function computeHistoricalQualityScore(totalViolations) {
+  const count = Number(totalViolations) || 0;
+  const score = Math.max(0, Math.min(100, 100 - count * 8));
+  let grade = 'A';
+  if (score < 50) grade = 'E';
+  else if (score < 65) grade = 'D';
+  else if (score < 80) grade = 'C';
+  else if (score < 90) grade = 'B';
+  return { score, grade };
+}
+
+function formatModeName(mode) {
+  const m = (mode || 'static').toLowerCase();
+  if (m === 'hybrid') return 'Grounded Hybrid';
+  if (m === 'ai') return 'Code Quality Review';
+  return 'Static Analysis (PMD)';
+}
 
 export default function HistoryTab({ apiBaseUrl = 'http://localhost:5000/api', onLoadPastAnalysis }) {
   const [historyList, setHistoryList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [modeFilter, setModeFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('date_desc');
 
   const fetchHistory = useCallback(async () => {
     setIsLoading(true);
@@ -21,21 +42,23 @@ export default function HistoryTab({ apiBaseUrl = 'http://localhost:5000/api', o
   useEffect(() => {
     let active = true;
     fetch(`${apiBaseUrl}/history`)
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (active) setHistoryList(data.history || []);
       })
-      .catch(err => console.error('Error fetching history:', err));
-    return () => { active = false; };
+      .catch((err) => console.error('Error fetching history:', err));
+    return () => {
+      active = false;
+    };
   }, [apiBaseUrl]);
 
   const handleDelete = async (id, e) => {
     e.stopPropagation();
-    if (!confirm('Are you sure you want to delete this analysis record?')) return;
+    if (!confirm('Delete this review record from history?')) return;
 
     try {
       await fetch(`${apiBaseUrl}/history/${id}`, { method: 'DELETE' });
-      setHistoryList(prev => prev.filter(item => item.id !== id));
+      setHistoryList((prev) => prev.filter((item) => item.id !== id));
     } catch (err) {
       alert(`Delete failed: ${err.message}`);
     }
@@ -51,118 +74,211 @@ export default function HistoryTab({ apiBaseUrl = 'http://localhost:5000/api', o
     window.open(`${apiBaseUrl}/history/${id}/export/csv`, '_blank');
   };
 
+  const filteredHistory = useMemo(() => {
+    const filtered = historyList.filter((item) => {
+      const matchesName =
+        searchQuery === '' ||
+        (item.filename && item.filename.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (item.id && item.id.toLowerCase().includes(searchQuery.toLowerCase()));
+      const matchesMode = modeFilter === 'ALL' || (item.mode || '').toLowerCase() === modeFilter.toLowerCase();
+      return matchesName && matchesMode;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'date_asc') return new Date(a.created_at) - new Date(b.created_at);
+      if (sortBy === 'issues_desc') return (b.total_violations || 0) - (a.total_violations || 0);
+      if (sortBy === 'issues_asc') return (a.total_violations || 0) - (b.total_violations || 0);
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+  }, [historyList, searchQuery, modeFilter, sortBy]);
+
   return (
     <div id="review-history-view">
-      <div className="glass-card" style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Analysis History</h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              Persisted code review reports stored securely in SQLite database.
-            </p>
+      {/* Top Toolbar */}
+      <div className="filters-bar">
+        <div>
+          <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-main)' }}>Review History</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
+            Archived code inspection runs stored in local SQLite database ({filteredHistory.length} records)
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Search size={14} color="#656D76" />
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Search file name or ID..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
           </div>
-          <button className="btn-secondary" onClick={fetchHistory} id="refresh-history-btn">
-            Refresh Log
+
+          <select
+            className="filter-select"
+            value={modeFilter}
+            onChange={(e) => setModeFilter(e.target.value)}
+          >
+            <option value="ALL">All Review Types</option>
+            <option value="static">Static Analysis (PMD)</option>
+            <option value="ai">Code Quality Review</option>
+            <option value="hybrid">Grounded Hybrid</option>
+          </select>
+
+          <select
+            className="filter-select"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+          >
+            <option value="date_desc">Newest First</option>
+            <option value="date_asc">Oldest First</option>
+            <option value="issues_desc">Most Issues</option>
+            <option value="issues_asc">Fewest Issues</option>
+          </select>
+
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={fetchHistory}
+            id="refresh-history-btn"
+          >
+            <RotateCw size={13} />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
-      {isLoading ? (
-        <div style={{ textAlign: 'center', padding: '3rem' }}>
-          <div className="spinner" style={{ margin: '0 auto 1rem' }}></div>
-          <p style={{ color: 'var(--text-muted)' }}>Loading historical records...</p>
-        </div>
-      ) : historyList.length === 0 ? (
-        <div className="glass-card" style={{ textAlign: 'center', padding: '3rem' }}>
-          <History size={42} color="#64748b" style={{ margin: '0 auto 0.75rem' }} />
-          <h3>No Reviews Recorded Yet</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-            Run a Static, AI, or Grounded Hybrid Review to generate persisted session reports.
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }} id="history-items-list">
-          {historyList.map(item => (
-            <div
-              key={item.id}
-              className="glass-card"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '1.15rem 1.5rem',
-                cursor: 'pointer',
-                transition: 'border-color 0.2s'
-              }}
-              onClick={() => onLoadPastAnalysis(item.id)}
-              id={`history-row-${item.id}`}
-            >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
-                    {item.filename}
-                  </span>
-                  <span
-                    className={`mode-badge ${item.mode}`}
-                    style={{ fontSize: '0.7rem' }}
-                  >
-                    {item.mode?.toUpperCase()}
-                  </span>
-                </div>
+      {/* Table Container */}
+      <div className="table-card with-top-toolbar">
+        {isLoading ? (
+          <div style={{ textAlign: 'center', padding: '3rem' }}>
+            <div className="spinner-blue" style={{ margin: '0 auto 0.75rem' }}></div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Loading historical review records...</p>
+          </div>
+        ) : filteredHistory.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
+            <History size={32} color="#656D76" style={{ margin: '0 auto 0.6rem' }} />
+            <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)' }}>No Review Records Found</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.825rem', marginTop: '0.2rem' }}>
+              Execute a code review from the Code Input tab to persist results in the database.
+            </p>
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }} id="history-items-list">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Review Date &amp; Time</th>
+                  <th>File Name</th>
+                  <th>Review Type</th>
+                  <th>Total Issues</th>
+                  <th>Quality Score</th>
+                  <th>Execution Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredHistory.map((item) => {
+                  const { score, grade } = computeHistoricalQualityScore(item.total_violations);
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Calendar size={13} />
-                    {new Date(item.created_at).toLocaleString()}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <AlertTriangle size={13} color="#fbbf24" />
-                    {item.total_violations} issues
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Clock size={13} />
-                    {item.execution_duration_ms} ms
-                  </span>
-                </div>
-              </div>
+                  return (
+                    <tr
+                      key={item.id}
+                      id={`history-row-${item.id}`}
+                      className="table-row-interactive"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => onLoadPastAnalysis(item.id)}
+                    >
+                      <td className="mono-cell" style={{ whiteSpace: 'nowrap' }}>
+                        {new Date(item.created_at).toLocaleString()}
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{item.id}</div>
+                      </td>
+                      <td style={{ fontWeight: 600, fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>
+                        {item.filename}
+                      </td>
+                      <td>
+                        <span className={`mode-badge ${item.mode}`}>
+                          {formatModeName(item.mode)}
+                        </span>
+                      </td>
+                      <td className="mono-cell" style={{ fontWeight: 600, color: item.total_violations > 0 ? 'var(--text-main)' : 'var(--status-success)' }}>
+                        {item.total_violations} {item.total_violations === 1 ? 'issue' : 'issues'}
+                      </td>
+                      <td>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <span className={`grade-badge grade-${grade}`} style={{ width: '22px', height: '22px', fontSize: '0.73rem' }}>
+                            {grade}
+                          </span>
+                          <span className="mono-cell" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                            {score}/100
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <span className="sev-pill PASSED">Completed</span>
+                          <span className="mono-cell" style={{ fontSize: '0.73rem' }}>
+                            {item.execution_duration_ms} ms
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            className="btn-link-action"
+                            onClick={() => onLoadPastAnalysis(item.id)}
+                            title="Load review results in Dashboard"
+                          >
+                            <ExternalLink size={12} />
+                            <span>View Results</span>
+                          </button>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <button
-                  id={`export-history-json-${item.id}`}
-                  className="btn-secondary"
-                  style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
-                  onClick={(e) => handleExportJson(item.id, e)}
-                  title="Download JSON report"
-                >
-                  <Download size={13} />
-                  <span>JSON</span>
-                </button>
+                          <button
+                            id={`export-history-json-${item.id}`}
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '0.28rem 0.55rem', fontSize: '0.74rem' }}
+                            onClick={(e) => handleExportJson(item.id, e)}
+                            title="Download JSON report"
+                          >
+                            <Download size={12} />
+                            <span>JSON</span>
+                          </button>
 
-                <button
-                  id={`export-history-csv-${item.id}`}
-                  className="btn-secondary"
-                  style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
-                  onClick={(e) => handleExportCsv(item.id, e)}
-                  title="Download CSV table"
-                >
-                  <Download size={13} />
-                  <span>CSV</span>
-                </button>
+                          <button
+                            id={`export-history-csv-${item.id}`}
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '0.28rem 0.55rem', fontSize: '0.74rem' }}
+                            onClick={(e) => handleExportCsv(item.id, e)}
+                            title="Download CSV table"
+                          >
+                            <Download size={12} />
+                            <span>CSV</span>
+                          </button>
 
-                <button
-                  id={`delete-history-${item.id}`}
-                  className="btn-secondary"
-                  style={{ padding: '0.35rem 0.5rem', color: '#fda4af' }}
-                  onClick={(e) => handleDelete(item.id, e)}
-                  title="Delete from database"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                          <button
+                            id={`delete-history-${item.id}`}
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '0.28rem 0.5rem', color: 'var(--status-error)' }}
+                            onClick={(e) => handleDelete(item.id, e)}
+                            title="Delete record"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

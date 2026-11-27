@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { X, CheckCircle } from 'lucide-react';
+import { X, CheckCircle2 } from 'lucide-react';
 
 export default function HumanEvalModal({ finding, analysisId, isOpen, onClose, apiBaseUrl = 'http://localhost:5000/api' }) {
   const [clarity, setClarity] = useState(4);
   const [actionability, setActionability] = useState(4);
   const [correctness, setCorrectness] = useState(4);
   const [comments, setComments] = useState('');
-  const [role] = useState('Student / Peer Reviewer');
+  const [role] = useState('Software Engineer / Researcher');
   const [submitted, setSubmitted] = useState(false);
 
   if (!isOpen || !finding) return null;
@@ -31,7 +31,7 @@ export default function HumanEvalModal({ finding, analysisId, isOpen, onClose, a
       setTimeout(() => {
         setSubmitted(false);
         onClose();
-      }, 1200);
+      }, 1000);
     } catch (err) {
       alert(`Submission failed: ${err.message}`);
     }
@@ -50,8 +50,8 @@ export default function HumanEvalModal({ finding, analysisId, isOpen, onClose, a
             ★
           </button>
         ))}
-        <span style={{ fontSize: '0.8rem', color: '#94a3b8', marginLeft: '0.5rem' }}>
-          {currentVal}/5
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginLeft: '0.4rem', fontFamily: 'var(--font-mono)' }}>
+          {currentVal} / 5
         </span>
       </div>
     );
@@ -60,74 +60,75 @@ export default function HumanEvalModal({ finding, analysisId, isOpen, onClose, a
   return (
     <div className="modal-overlay" id="human-eval-modal-overlay">
       <div className="modal-dialog" id="human-eval-dialog">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border-subtle)' }}>
           <div>
-            <h2 className="modal-title" style={{ margin: 0 }}>Human Qualitative Evaluation</h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-              Rule: <strong>{finding.rule}</strong> (Line {finding.line})
+            <h2 className="modal-title">Human Qualitative Evaluation</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', marginTop: '0.15rem' }}>
+              Rule: <strong style={{ fontFamily: 'var(--font-mono)' }}>{finding.rule}</strong> (Line {finding.line})
             </p>
           </div>
           <button
+            type="button"
             className="btn-secondary"
             onClick={onClose}
-            style={{ padding: '0.4rem', border: 'none', background: 'transparent' }}
+            style={{ padding: '0.3rem', border: 'none' }}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {submitted ? (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <CheckCircle size={36} color="#10b981" style={{ margin: '0 auto 0.75rem' }} />
-            <h3>Feedback Recorded!</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              Your qualitative evaluation has been saved to the research database.
+          <div style={{ textAlign: 'center', padding: '1.75rem' }}>
+            <CheckCircle2 size={32} color="#1A7F37" style={{ margin: '0 auto 0.6rem' }} />
+            <h3 style={{ fontSize: '0.95rem', fontWeight: 600 }}>Evaluation Recorded</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.825rem', marginTop: '0.2rem' }}>
+              Your qualitative rating has been saved to the research evaluation database.
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {/* Clarity */}
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <label className="section-label">Explanation Clarity</label>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginBottom: '0.35rem' }}>
-                How understandable and well-explained is why this defect matters?
+              <label className="section-label" style={{ marginBottom: '0.2rem', display: 'block' }}>Explanation Clarity</label>
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                How clear and technically accurate is the explanation of why this issue matters?
               </p>
               {renderStars(clarity, setClarity)}
             </div>
 
-            {/* Actionability */}
             <div>
-              <label className="section-label">Refactoring Actionability</label>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginBottom: '0.35rem' }}>
-                Can a developer directly apply the suggested fix or proposed code snippet?
+              <label className="section-label" style={{ marginBottom: '0.2rem', display: 'block' }}>Refactoring Actionability</label>
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                Can an engineer directly apply the suggested fix or proposed code snippet?
               </p>
               {renderStars(actionability, setActionability)}
             </div>
 
-            {/* Correctness */}
             <div>
-              <label className="section-label">Finding Correctness</label>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginBottom: '0.35rem' }}>
-                Is this a genuine code smell rather than a false alarm?
+              <label className="section-label" style={{ marginBottom: '0.2rem', display: 'block' }}>Finding Correctness</label>
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                Is this a genuine software quality defect rather than a false positive?
               </p>
               {renderStars(correctness, setCorrectness)}
             </div>
 
-            {/* Comments */}
             <div>
-              <label className="section-label">Qualitative Notes / Commentary</label>
+              <label className="section-label" style={{ display: 'block' }}>Reviewer Notes (Optional)</label>
               <textarea
                 className="search-input"
-                style={{ width: '100%', height: '70px', resize: 'none' }}
-                placeholder="Optional reviewer commentary on explanation quality..."
+                style={{ width: '100%', height: '68px', resize: 'none' }}
+                placeholder="Notes on diagnostic accuracy or refactoring quality..."
                 value={comments}
                 onChange={(e) => setComments(e.target.value)}
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-              <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-              <button type="submit" className="btn-primary" style={{ width: 'auto' }}>Submit Rating</button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.35rem', paddingTop: '0.85rem', borderTop: '1px solid var(--border-subtle)' }}>
+              <button type="button" className="btn-secondary" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary" style={{ width: 'auto' }}>
+                Submit Evaluation
+              </button>
             </div>
           </form>
         )}

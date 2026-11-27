@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
-  GitMerge,
-  Shield,
-  Sparkles,
   Play,
   RotateCw,
   UploadCloud,
-  CheckCircle,
-  Award
+  CheckCircle2,
+  Award,
+  Database
 } from 'lucide-react';
 
 export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api' }) {
@@ -29,26 +27,30 @@ export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api'
     return val || 'Not evaluated';
   };
 
-  // Load fixtures and human ratings on mount
   useEffect(() => {
     fetch(`${apiBaseUrl}/evaluation/fixtures`)
-      .then(res => res.json())
-      .then(data => setFixtures(data.fixtures || []))
-      .catch(err => console.error('Error fetching fixtures:', err));
+      .then((res) => res.json())
+      .then((data) => setFixtures(data.fixtures || []))
+      .catch((err) => console.error('Error fetching fixtures:', err));
 
     fetch(`${apiBaseUrl}/evaluation/human`)
-      .then(res => res.json())
-      .then(data => setHumanSummary(data))
-      .catch(err => console.error('Error fetching human summary:', err));
+      .then((res) => res.json())
+      .then((data) => setHumanSummary(data))
+      .catch((err) => console.error('Error fetching human summary:', err));
   }, [apiBaseUrl]);
 
-  // Execute comparative evaluation
   const handleRunBenchmark = async () => {
     setIsRunningBench(true);
     try {
       const storedKey = localStorage.getItem('ai_api_key') || '';
       const storedProvider = localStorage.getItem('ai_provider') || 'gemini';
-      const storedModel = localStorage.getItem('ai_model') || (storedProvider === 'openai' ? 'gpt-4o' : storedProvider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.0-flash');
+      const storedModel =
+        localStorage.getItem('ai_model') ||
+        (storedProvider === 'openai'
+          ? 'gpt-4o'
+          : storedProvider === 'groq'
+            ? 'llama-3.3-70b-versatile'
+            : 'gemini-2.0-flash');
       const storedTemp = parseFloat(localStorage.getItem('ai_temperature') || '0.0');
 
       const res = await fetch(`${apiBaseUrl}/evaluation/run`, {
@@ -81,13 +83,18 @@ export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api'
     }
   };
 
-  // Run Consistency Experiment (repeated runs at T=0)
   const handleRunConsistency = async () => {
     setIsRunningConsistency(true);
     try {
       const storedKey = localStorage.getItem('ai_api_key') || '';
       const storedProvider = localStorage.getItem('ai_provider') || 'gemini';
-      const storedModel = localStorage.getItem('ai_model') || (storedProvider === 'openai' ? 'gpt-4o' : storedProvider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.0-flash');
+      const storedModel =
+        localStorage.getItem('ai_model') ||
+        (storedProvider === 'openai'
+          ? 'gpt-4o'
+          : storedProvider === 'groq'
+            ? 'llama-3.3-70b-versatile'
+            : 'gemini-2.0-flash');
       const sampleCode = `package samples;
 public class GodOrderManager {
     public static class OrderData {
@@ -129,11 +136,10 @@ public class GodOrderManager {
     }
   };
 
-  // Import custom dataset
   const handleImportDataset = async () => {
     try {
       const trimmed = importContent.trim();
-      const detectedFormat = (trimmed.startsWith('[') || trimmed.startsWith('{')) ? 'json' : 'csv';
+      const detectedFormat = trimmed.startsWith('[') || trimmed.startsWith('{') ? 'json' : 'csv';
 
       const res = await fetch(`${apiBaseUrl}/evaluation/import`, {
         method: 'POST',
@@ -145,11 +151,13 @@ public class GodOrderManager {
       if (data.success) {
         const imported = data.fixtures || [];
         setCustomFixtures(imported);
-        setFixtures(imported.map(f => ({
-          ...f,
-          groundTruthSmellsCount: Array.isArray(f.groundTruthSmells) ? f.groundTruthSmells.length : 0
-        })));
-        setImportMessage(`Imported ${data.sampleCount} custom benchmark samples (${detectedFormat.toUpperCase()})!`);
+        setFixtures(
+          imported.map((f) => ({
+            ...f,
+            groundTruthSmellsCount: Array.isArray(f.groundTruthSmells) ? f.groundTruthSmells.length : 0
+          }))
+        );
+        setImportMessage(`Imported ${data.sampleCount} custom benchmark samples (${detectedFormat.toUpperCase()}).`);
         setShowImportModal(false);
       } else {
         alert(data.error);
@@ -159,32 +167,55 @@ public class GodOrderManager {
     }
   };
 
+  const renderMetricCell = (analysisObj, metricKey, isPercent = true) => {
+    if (!analysisObj) return '—';
+    if (analysisObj.status === 'SKIPPED') {
+      return <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>API Key Required</span>;
+    }
+    const val = analysisObj.metrics?.[metricKey];
+    if (isPercent) return formatPercent(val);
+    return val ?? 'Not evaluated';
+  };
+
   return (
-    <div id="research-evaluation-view" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      {/* Benchmark Execution Card */}
-      <div className="glass-card" id="benchmark-control-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
+    <div id="research-evaluation-view" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      {/* Section 1: Comparative Empirical Evaluation Header & Benchmark Table */}
+      <div className="panel-card" id="benchmark-control-card">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '1rem',
+            paddingBottom: '1rem',
+            marginBottom: '1rem',
+            borderBottom: '1px solid var(--border-subtle)'
+          }}
+        >
           <div>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-main)' }}>
-              Empirical Evaluation: Static vs. AI vs. Hybrid
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: 'var(--text-main)' }}>
+              Comparative Empirical Evaluation: Static vs. AI-Based vs. Grounded Hybrid
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-              Evaluates detection capability, precision, recall, and runtime latency across developer-labelled Java samples.
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.825rem', marginTop: '0.2rem' }}>
+              Measures Precision, Recall, F1 Score, Detection Accuracy, False Positive Rate (FPR), and Processing Time against annotated ground-truth Java datasets.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
             <button
               id="import-dataset-button"
+              type="button"
               className="btn-secondary"
               onClick={() => setShowImportModal(true)}
             >
-              <UploadCloud size={16} />
+              <UploadCloud size={15} />
               <span>Import Dataset (JSON/CSV)</span>
             </button>
 
             <button
               id="run-benchmark-evaluation-btn"
+              type="button"
               className="btn-primary"
               style={{ width: 'auto' }}
               onClick={handleRunBenchmark}
@@ -193,11 +224,11 @@ public class GodOrderManager {
               {isRunningBench ? (
                 <>
                   <div className="spinner"></div>
-                  <span>Benchmarking Runtimes...</span>
+                  <span>Running Benchmark Suite...</span>
                 </>
               ) : (
                 <>
-                  <Play size={16} />
+                  <Play size={14} />
                   <span>Execute Comparative Benchmark</span>
                 </>
               )}
@@ -206,239 +237,344 @@ public class GodOrderManager {
         </div>
 
         {importMessage && (
-          <div style={{ padding: '0.75rem 1rem', background: 'rgba(16, 185, 129, 0.1)', color: '#34d399', borderRadius: 'var(--radius-sm)', marginBottom: '1rem', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-            <CheckCircle size={14} style={{ display: 'inline', marginRight: '6px' }} />
-            {importMessage}
+          <div
+            style={{
+              padding: '0.6rem 0.9rem',
+              backgroundColor: 'var(--status-success-bg)',
+              color: 'var(--status-success)',
+              borderRadius: 'var(--radius-sm)',
+              marginBottom: '1rem',
+              border: '1px solid var(--status-success-border)',
+              fontSize: '0.8125rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem'
+            }}
+          >
+            <CheckCircle2 size={15} />
+            <span>{importMessage}</span>
           </div>
         )}
 
-        {/* Comparative Metrics Table */}
-        {evalData ? (
-          <div style={{ overflowX: 'auto' }} id="comparative-metrics-table-wrapper">
-            <table className="benchmark-table" id="research-metrics-table">
-              <thead>
-                <tr>
-                  <th>Analysis Approach</th>
-                  <th>Samples</th>
-                  <th>Precision</th>
-                  <th>Recall</th>
-                  <th>F1-Score</th>
-                  <th>False Positive Rate (FPR)</th>
-                  <th>Accuracy</th>
-                  <th>Avg Latency</th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* Static PMD Row */}
-                <tr>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                      <Shield size={16} color="#fbbf24" />
-                      <span>Static Analysis (PMD 7)</span>
-                    </div>
-                  </td>
-                  <td>{evalData.staticAnalysis?.totalSamples || 0}</td>
-                  <td style={{ color: '#38bdf8', fontWeight: 700 }}>
-                    {formatPercent(evalData.staticAnalysis?.metrics?.precision)}
-                  </td>
-                  <td style={{ color: '#34d399', fontWeight: 700 }}>
-                    {formatPercent(evalData.staticAnalysis?.metrics?.recall)}
-                  </td>
-                  <td style={{ color: '#a78bfa', fontWeight: 700 }}>
-                    {evalData.staticAnalysis?.metrics?.f1Score ?? 'Not evaluated'}
-                  </td>
-                  <td>
-                    {formatPercent(evalData.staticAnalysis?.metrics?.falsePositiveRate)}
-                  </td>
-                  <td>
-                    {formatPercent(evalData.staticAnalysis?.metrics?.accuracy)}
-                  </td>
-                  <td>{evalData.staticAnalysis?.averageRuntimeMs} ms</td>
-                </tr>
+        {/* Comparative Evaluation Table */}
+        <div style={{ overflowX: 'auto' }} id="comparative-metrics-table-wrapper">
+          <table className="benchmark-table" id="research-metrics-table">
+            <thead>
+              <tr>
+                <th>Review Paradigm</th>
+                <th>Dataset Samples</th>
+                <th>Precision</th>
+                <th>Recall</th>
+                <th>F1 Score</th>
+                <th>Detection Accuracy</th>
+                <th>False Positive Rate (FPR)</th>
+                <th>Processing Time (Avg)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Row 1: Static Analysis (PMD 7) */}
+              <tr>
+                <td>
+                  <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>Static Analysis (PMD 7)</div>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>Deterministic syntax &amp; metric rules</div>
+                </td>
+                <td className="mono-cell">{evalData?.staticAnalysis?.totalSamples ?? fixtures.length}</td>
+                <td className="mono-cell" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                  {evalData ? renderMetricCell(evalData.staticAnalysis, 'precision', true) : '—'}
+                </td>
+                <td className="mono-cell" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                  {evalData ? renderMetricCell(evalData.staticAnalysis, 'recall', true) : '—'}
+                </td>
+                <td className="mono-cell" style={{ fontWeight: 700, color: 'var(--primary-blue)' }}>
+                  {evalData ? renderMetricCell(evalData.staticAnalysis, 'f1Score', false) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData ? renderMetricCell(evalData.staticAnalysis, 'accuracy', true) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData ? renderMetricCell(evalData.staticAnalysis, 'falsePositiveRate', true) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData?.staticAnalysis?.averageRuntimeMs ? `${evalData.staticAnalysis.averageRuntimeMs} ms` : '—'}
+                </td>
+              </tr>
 
-                {/* AI Review Row */}
-                <tr>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                      <Sparkles size={16} color="#c084fc" />
-                      <span>AI-Only Review (LLM)</span>
-                    </div>
-                  </td>
-                  <td>{evalData.aiAnalysis?.totalSamples || 0}</td>
-                  <td>
-                    {evalData.aiAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.aiAnalysis?.metrics?.precision)}
-                  </td>
-                  <td>
-                    {evalData.aiAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.aiAnalysis?.metrics?.recall)}
-                  </td>
-                  <td>
-                    {evalData.aiAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : (evalData.aiAnalysis?.metrics?.f1Score ?? 'Not evaluated')}
-                  </td>
-                  <td>
-                    {evalData.aiAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.aiAnalysis?.metrics?.falsePositiveRate)}
-                  </td>
-                  <td>
-                    {evalData.aiAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.aiAnalysis?.metrics?.accuracy)}
-                  </td>
-                  <td>{evalData.aiAnalysis?.averageRuntimeMs ? `${evalData.aiAnalysis.averageRuntimeMs} ms` : 'N/A'}</td>
-                </tr>
+              {/* Row 2: AI-Based Review */}
+              <tr>
+                <td>
+                  <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>AI-Based Review (LLM)</div>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>Contextual design &amp; semantic reasoning</div>
+                </td>
+                <td className="mono-cell">{evalData?.aiAnalysis?.totalSamples ?? fixtures.length}</td>
+                <td className="mono-cell" style={{ fontWeight: 600 }}>
+                  {evalData ? renderMetricCell(evalData.aiAnalysis, 'precision', true) : '—'}
+                </td>
+                <td className="mono-cell" style={{ fontWeight: 600 }}>
+                  {evalData ? renderMetricCell(evalData.aiAnalysis, 'recall', true) : '—'}
+                </td>
+                <td className="mono-cell" style={{ fontWeight: 700, color: 'var(--primary-blue)' }}>
+                  {evalData ? renderMetricCell(evalData.aiAnalysis, 'f1Score', false) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData ? renderMetricCell(evalData.aiAnalysis, 'accuracy', true) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData ? renderMetricCell(evalData.aiAnalysis, 'falsePositiveRate', true) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData?.aiAnalysis?.averageRuntimeMs ? `${evalData.aiAnalysis.averageRuntimeMs} ms` : '—'}
+                </td>
+              </tr>
 
-                {/* Grounded Hybrid Row */}
-                <tr style={{ background: 'rgba(16, 185, 129, 0.05)' }}>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: '#34d399' }}>
-                      <GitMerge size={16} color="#34d399" />
-                      <span>Grounded Hybrid Analysis</span>
-                    </div>
-                  </td>
-                  <td>{evalData.hybridAnalysis?.totalSamples || 0}</td>
-                  <td style={{ color: '#38bdf8', fontWeight: 700 }}>
-                    {evalData.hybridAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.hybridAnalysis?.metrics?.precision)}
-                  </td>
-                  <td style={{ color: '#34d399', fontWeight: 700 }}>
-                    {evalData.hybridAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.hybridAnalysis?.metrics?.recall)}
-                  </td>
-                  <td style={{ color: '#a78bfa', fontWeight: 700 }}>
-                    {evalData.hybridAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : (evalData.hybridAnalysis?.metrics?.f1Score ?? 'Not evaluated')}
-                  </td>
-                  <td>
-                    {evalData.hybridAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.hybridAnalysis?.metrics?.falsePositiveRate)}
-                  </td>
-                  <td>
-                    {evalData.hybridAnalysis?.status === 'SKIPPED'
-                      ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : formatPercent(evalData.hybridAnalysis?.metrics?.accuracy)}
-                  </td>
-                  <td>{evalData.hybridAnalysis?.averageRuntimeMs ? `${evalData.hybridAnalysis.averageRuntimeMs} ms` : 'N/A'}</td>
-                </tr>
-              </tbody>
-            </table>
+              {/* Row 3: Grounded Hybrid Review */}
+              <tr style={{ backgroundColor: 'var(--bg-selected)' }}>
+                <td>
+                  <div style={{ fontWeight: 600, color: 'var(--primary-blue)' }}>Grounded Hybrid Review</div>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)' }}>PMD verification + grounded LLM synthesis</div>
+                </td>
+                <td className="mono-cell">{evalData?.hybridAnalysis?.totalSamples ?? fixtures.length}</td>
+                <td className="mono-cell" style={{ fontWeight: 600 }}>
+                  {evalData ? renderMetricCell(evalData.hybridAnalysis, 'precision', true) : '—'}
+                </td>
+                <td className="mono-cell" style={{ fontWeight: 600 }}>
+                  {evalData ? renderMetricCell(evalData.hybridAnalysis, 'recall', true) : '—'}
+                </td>
+                <td className="mono-cell" style={{ fontWeight: 700, color: 'var(--status-success)' }}>
+                  {evalData ? renderMetricCell(evalData.hybridAnalysis, 'f1Score', false) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData ? renderMetricCell(evalData.hybridAnalysis, 'accuracy', true) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData ? renderMetricCell(evalData.hybridAnalysis, 'falsePositiveRate', true) : '—'}
+                </td>
+                <td className="mono-cell">
+                  {evalData?.hybridAnalysis?.averageRuntimeMs ? `${evalData.hybridAnalysis.averageRuntimeMs} ms` : '—'}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {!evalData && (
+          <div style={{ marginTop: '0.85rem', fontSize: '0.8rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+            Click <strong>Execute Comparative Benchmark</strong> above to run live evaluation across all active benchmark samples.
           </div>
-        ) : (
-          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-            Click <strong>"Execute Comparative Benchmark"</strong> to evaluate Static, AI, and Hybrid paradigms against the benchmark ground truth.
+        )}
+
+        {/* Per-Sample Confusion Matrix Breakdown when evaluated */}
+        {evalData?.staticAnalysis?.reports && evalData.staticAnalysis.reports.length > 0 && (
+          <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
+            <div className="section-label">Per-Sample Confusion Matrix Breakdown (Static PMD Baseline)</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Fixture File</th>
+                    <th>Ground-Truth Smells</th>
+                    <th>Detected Issues</th>
+                    <th>True Positives (TP)</th>
+                    <th>False Positives (FP)</th>
+                    <th>False Negatives (FN)</th>
+                    <th>Execution Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {evalData.staticAnalysis.reports.map((rep) => (
+                    <tr key={rep.fixtureName}>
+                      <td className="mono-cell" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                        {rep.fixtureName}
+                      </td>
+                      <td className="mono-cell">{rep.expectedSmells ?? 0}</td>
+                      <td className="mono-cell">{rep.detectedFindings ?? 0}</td>
+                      <td className="mono-cell" style={{ color: 'var(--status-success)', fontWeight: 600 }}>
+                        {rep.truePositives ?? 0}
+                      </td>
+                      <td className="mono-cell" style={{ color: rep.falsePositives > 0 ? 'var(--status-error)' : 'var(--text-secondary)' }}>
+                        {rep.falsePositives ?? 0}
+                      </td>
+                      <td className="mono-cell" style={{ color: rep.falseNegatives > 0 ? 'var(--status-warning)' : 'var(--text-secondary)' }}>
+                        {rep.falseNegatives ?? 0}
+                      </td>
+                      <td className="mono-cell">{rep.runtimeMs ?? 0} ms</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
 
-      {/* Two Column Grid: Consistency Experiment & Human Rating Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
-        {/* Consistency Experiment Card */}
-        <div className="glass-card" id="consistency-experiment-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <RotateCw size={18} color="#818cf8" />
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Run-to-Run Determinism (T=0)</h3>
+      {/* Section 2: Determinism Experiment & Human Qualitative Evaluation */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+        {/* Run-to-Run Determinism Card */}
+        <div className="panel-card" id="consistency-experiment-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <div>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                Run-to-Run Determinism Experiment (T = 0.0)
+              </h3>
+              <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
+                Pairwise Jaccard similarity across 3 identical invocations
+              </p>
             </div>
             <button
               id="run-consistency-experiment-btn"
+              type="button"
               className="btn-secondary"
               onClick={handleRunConsistency}
               disabled={isRunningConsistency}
             >
-              {isRunningConsistency ? 'Measuring...' : 'Test Stability'}
+              <RotateCw size={13} />
+              <span>{isRunningConsistency ? 'Measuring...' : 'Test Stability'}</span>
             </button>
           </div>
 
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-            Evaluates findings consistency across 3 repeated runs at Temperature=0. Measures Jaccard finding signature overlap (Klishevich et al., 2025).
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', marginBottom: '0.9rem', lineHeight: 1.5 }}>
+            Quantifies finding signature stability across repeated LLM runs at zero sampling temperature (Klishevich et al., 2025).
           </p>
 
           {consistencyResult ? (
-            <div style={{ background: '#090d16', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Consistency Score:</span>
-                <span style={{ color: '#34d399', fontWeight: 800, fontSize: '1.1rem' }}>
+            <div
+              style={{
+                backgroundColor: 'var(--bg-secondary)',
+                padding: '0.85rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-color)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                <span style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', fontWeight: 500 }}>
+                  Mean Jaccard Agreement:
+                </span>
+                <span style={{ color: 'var(--status-success)', fontWeight: 700, fontSize: '1rem', fontFamily: 'var(--font-mono)' }}>
                   {consistencyResult.consistencyPercentage}
                 </span>
               </div>
-              <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: '1.5' }}>
-                <strong>Empirical Observation:</strong> {consistencyResult.researchFinding}
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-main)', lineHeight: 1.45 }}>
+                <strong>Finding:</strong> {consistencyResult.researchFinding}
               </div>
             </div>
           ) : (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', fontStyle: 'italic' }}>
-              Click "Test Stability" to execute repeated-run consistency evaluation.
+            <div
+              style={{
+                backgroundColor: 'var(--bg-secondary)',
+                padding: '0.85rem 1rem',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: '0.8rem',
+                color: 'var(--text-secondary)'
+              }}
+            >
+              Click <strong>Test Stability</strong> to execute a 3-iteration determinism test at Temperature = 0.
             </div>
           )}
         </div>
 
         {/* Human Qualitative Evaluation Card */}
-        <div className="glass-card" id="human-evaluation-summary-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-            <Award size={18} color="#fbbf24" />
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Human Evaluation Summary</h3>
+        <div className="panel-card" id="human-evaluation-summary-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <div>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                Human Qualitative Assessment
+              </h3>
+              <p style={{ fontSize: '0.775rem', color: 'var(--text-secondary)' }}>
+                Peer-reviewer ratings on a 5-point Likert scale
+              </p>
+            </div>
+            <Award size={18} color="#0969DA" />
           </div>
 
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-            Aggregated subjective quality ratings by peer reviewers on explanation clarity, actionability, and correctness (Scale: 1-5).
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', marginBottom: '0.9rem', lineHeight: 1.5 }}>
+            Aggregates human evaluator scores for explanation clarity, refactoring actionability, and defect correctness.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', textAlign: 'center' }}>
-            <div style={{ background: '#090d16', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 600 }}>CLARITY</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#38bdf8', marginTop: '0.2rem' }}>
-                {humanSummary?.averageClarity || 'Not evaluated'}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem', textAlign: 'center' }}>
+            <div style={{ backgroundColor: 'var(--bg-secondary)', padding: '0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>CLARITY</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem', fontFamily: 'var(--font-mono)' }}>
+                {humanSummary?.averageClarity ?? 'N/A'}
               </div>
             </div>
 
-            <div style={{ background: '#090d16', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 600 }}>ACTIONABILITY</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#34d399', marginTop: '0.2rem' }}>
-                {humanSummary?.averageActionability || 'Not evaluated'}
+            <div style={{ backgroundColor: 'var(--bg-secondary)', padding: '0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>ACTIONABILITY</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem', fontFamily: 'var(--font-mono)' }}>
+                {humanSummary?.averageActionability ?? 'N/A'}
               </div>
             </div>
 
-            <div style={{ background: '#090d16', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 600 }}>CORRECTNESS</div>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.2rem' }}>
-                {humanSummary?.averageCorrectness || 'Not evaluated'}
+            <div style={{ backgroundColor: 'var(--bg-secondary)', padding: '0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>CORRECTNESS</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem', fontFamily: 'var(--font-mono)' }}>
+                {humanSummary?.averageCorrectness ?? 'N/A'}
               </div>
             </div>
           </div>
 
-          <div style={{ marginTop: '0.75rem', fontSize: '0.75rem', color: 'var(--text-dim)', textAlign: 'right' }}>
-            Total User Ratings Submitted: {humanSummary?.totalEvaluations || 0}
+          <div style={{ marginTop: '0.65rem', fontSize: '0.75rem', color: 'var(--text-secondary)', textAlign: 'right' }}>
+            Total Recorded Evaluations: <strong>{humanSummary?.totalEvaluations || 0}</strong>
           </div>
         </div>
       </div>
 
-      {/* Fixtures Overview */}
-      <div className="glass-card" id="benchmark-fixtures-overview">
-        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.75rem' }}>
-          Active Benchmark Fixtures (MLCQ &amp; Canonical Java Smells)
-        </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-          {fixtures.map(f => (
-            <div key={f.id} style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.35rem' }}>{f.name}</div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.6rem' }}>{f.description}</div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                <span style={{ color: f.expectedLabel === 'CLEAN' ? '#34d399' : '#fbbf24', fontWeight: 600 }}>
-                  Label: {f.expectedLabel}
-                </span>
-                <span style={{ color: 'var(--text-dim)' }}>Ground Truth: {f.groundTruthSmellsCount} smells</span>
-              </div>
-            </div>
-          ))}
+      {/* Section 3: Evaluation Datasets & Ground-Truth Reference Table */}
+      <div className="table-card" id="benchmark-fixtures-overview">
+        <div style={{ padding: '0.9rem 1.15rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Database size={15} color="#0969DA" />
+            <h3 style={{ fontSize: '0.925rem', fontWeight: 600, color: 'var(--text-main)' }}>
+              Evaluation Datasets &amp; Ground-Truth Benchmark Fixtures (MLCQ-Aligned)
+            </h3>
+          </div>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            {fixtures.length} benchmark files loaded
+          </span>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Sample ID</th>
+                <th>Java Source File</th>
+                <th>Classification</th>
+                <th>Annotated Smells</th>
+                <th>Target Quality Defects &amp; Ground-Truth Rules</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fixtures.map((f) => (
+                <tr key={f.id}>
+                  <td className="mono-cell">{f.id}</td>
+                  <td className="mono-cell" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                    {f.name}
+                  </td>
+                  <td>
+                    <span className={`sev-pill ${f.expectedLabel === 'CLEAN' ? 'PASSED' : 'MAJOR'}`}>
+                      {f.expectedLabel}
+                    </span>
+                  </td>
+                  <td className="mono-cell">{f.groundTruthSmellsCount}</td>
+                  <td>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-main)', marginBottom: '0.25rem' }}>
+                      {f.description}
+                    </div>
+                    {Array.isArray(f.groundTruthSmells) && f.groundTruthSmells.length > 0 && (
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {f.groundTruthSmells.map((s, idx) => (
+                          <span key={idx} className="source-tag" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem' }}>
+                            {s.type} (L{s.line})
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -446,31 +582,32 @@ public class GodOrderManager {
       {showImportModal && (
         <div className="modal-overlay" id="dataset-import-modal">
           <div className="modal-dialog">
-            <h3 className="modal-title">Import Custom Benchmark Dataset</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-              Paste an array of Java test items conforming to MLCQ schema:
+            <h3 className="modal-title" style={{ marginBottom: '0.35rem' }}>Import Benchmark Dataset</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem', marginBottom: '0.9rem' }}>
+              Paste a JSON array or CSV dataset conforming to the MLCQ benchmark schema:
             </p>
             <textarea
               id="dataset-import-textarea"
+              className="search-input"
               style={{
                 width: '100%',
                 height: '180px',
-                background: '#090d16',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '0.75rem',
-                color: 'var(--text-main)',
                 fontFamily: 'var(--font-mono)',
-                fontSize: '0.8rem',
-                marginBottom: '1rem'
+                fontSize: '0.78rem',
+                marginBottom: '1rem',
+                resize: 'vertical'
               }}
-              placeholder='[ { "name": "CustomSample.java", "codeSnippet": "public class Foo {}", "groundTruthSmells": [{"type": "LongMethod", "line": 5}] } ]'
+              placeholder='[ { "name": "Sample.java", "codeSnippet": "public class Foo {}", "groundTruthSmells": [{"type": "LongMethod", "line": 5}] } ]'
               value={importContent}
               onChange={(e) => setImportContent(e.target.value)}
             />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button className="btn-secondary" onClick={() => setShowImportModal(false)}>Cancel</button>
-              <button className="btn-primary" style={{ width: 'auto' }} onClick={handleImportDataset}>Validate &amp; Load</button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <button type="button" className="btn-secondary" onClick={() => setShowImportModal(false)}>
+                Cancel
+              </button>
+              <button type="button" className="btn-primary" style={{ width: 'auto' }} onClick={handleImportDataset}>
+                Validate &amp; Load Dataset
+              </button>
             </div>
           </div>
         </div>
