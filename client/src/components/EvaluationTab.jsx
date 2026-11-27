@@ -7,15 +7,13 @@ import {
   RotateCw,
   UploadCloud,
   CheckCircle,
-  FileText,
-  TrendingUp,
-  Award,
-  AlertCircle
+  Award
 } from 'lucide-react';
 
 export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api' }) {
   const [evalData, setEvalData] = useState(null);
   const [fixtures, setFixtures] = useState([]);
+  const [customFixtures, setCustomFixtures] = useState(null);
   const [humanSummary, setHumanSummary] = useState(null);
   const [isRunningBench, setIsRunningBench] = useState(false);
   const [consistencyResult, setConsistencyResult] = useState(null);
@@ -23,6 +21,13 @@ export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api'
   const [importContent, setImportContent] = useState('');
   const [showImportModal, setShowImportModal] = useState(false);
   const [importMessage, setImportMessage] = useState(null);
+
+  const formatPercent = (val) => {
+    if (typeof val === 'number' && !Number.isNaN(val)) {
+      return `${(val * 100).toFixed(1)}%`;
+    }
+    return val || 'Not evaluated';
+  };
 
   // Load fixtures and human ratings on mount
   useEffect(() => {
@@ -43,6 +48,8 @@ export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api'
     try {
       const storedKey = localStorage.getItem('ai_api_key') || '';
       const storedProvider = localStorage.getItem('ai_provider') || 'gemini';
+      const storedModel = localStorage.getItem('ai_model') || (storedProvider === 'openai' ? 'gpt-4o' : storedProvider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.0-flash');
+      const storedTemp = parseFloat(localStorage.getItem('ai_temperature') || '0.0');
 
       const res = await fetch(`${apiBaseUrl}/evaluation/run`, {
         method: 'POST',
@@ -51,7 +58,14 @@ export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api'
           'x-api-key': storedKey,
           'x-ai-provider': storedProvider
         },
-        body: JSON.stringify({})
+        body: JSON.stringify({
+          aiOptions: {
+            provider: storedProvider,
+            model: storedModel,
+            temperature: storedTemp
+          },
+          customFixtures: customFixtures
+        })
       });
 
       const data = await res.json();
@@ -72,6 +86,8 @@ export default function EvaluationTab({ apiBaseUrl = 'http://localhost:5000/api'
     setIsRunningConsistency(true);
     try {
       const storedKey = localStorage.getItem('ai_api_key') || '';
+      const storedProvider = localStorage.getItem('ai_provider') || 'gemini';
+      const storedModel = localStorage.getItem('ai_model') || (storedProvider === 'openai' ? 'gpt-4o' : storedProvider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.0-flash');
       const sampleCode = `package samples;
 public class GodOrderManager {
     public static class OrderData {
@@ -86,11 +102,17 @@ public class GodOrderManager {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': storedKey
+          'x-api-key': storedKey,
+          'x-ai-provider': storedProvider
         },
         body: JSON.stringify({
           sourceCode: sampleCode,
-          iterations: 3
+          iterations: 3,
+          aiOptions: {
+            provider: storedProvider,
+            model: storedModel,
+            temperature: 0.0
+          }
         })
       });
 
@@ -110,15 +132,24 @@ public class GodOrderManager {
   // Import custom dataset
   const handleImportDataset = async () => {
     try {
+      const trimmed = importContent.trim();
+      const detectedFormat = (trimmed.startsWith('[') || trimmed.startsWith('{')) ? 'json' : 'csv';
+
       const res = await fetch(`${apiBaseUrl}/evaluation/import`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: importContent, format: 'json' })
+        body: JSON.stringify({ content: importContent, format: detectedFormat })
       });
 
       const data = await res.json();
       if (data.success) {
-        setImportMessage(`Imported ${data.sampleCount} benchmark samples!`);
+        const imported = data.fixtures || [];
+        setCustomFixtures(imported);
+        setFixtures(imported.map(f => ({
+          ...f,
+          groundTruthSmellsCount: Array.isArray(f.groundTruthSmells) ? f.groundTruthSmells.length : 0
+        })));
+        setImportMessage(`Imported ${data.sampleCount} custom benchmark samples (${detectedFormat.toUpperCase()})!`);
         setShowImportModal(false);
       } else {
         alert(data.error);
@@ -208,29 +239,19 @@ public class GodOrderManager {
                   </td>
                   <td>{evalData.staticAnalysis?.totalSamples || 0}</td>
                   <td style={{ color: '#38bdf8', fontWeight: 700 }}>
-                    {evalData.staticAnalysis?.metrics?.precision !== 'Not evaluated'
-                      ? `${(evalData.staticAnalysis.metrics.precision * 100).toFixed(1)}%`
-                      : 'Not evaluated'}
+                    {formatPercent(evalData.staticAnalysis?.metrics?.precision)}
                   </td>
                   <td style={{ color: '#34d399', fontWeight: 700 }}>
-                    {evalData.staticAnalysis?.metrics?.recall !== 'Not evaluated'
-                      ? `${(evalData.staticAnalysis.metrics.recall * 100).toFixed(1)}%`
-                      : 'Not evaluated'}
+                    {formatPercent(evalData.staticAnalysis?.metrics?.recall)}
                   </td>
                   <td style={{ color: '#a78bfa', fontWeight: 700 }}>
-                    {evalData.staticAnalysis?.metrics?.f1Score !== 'Not evaluated'
-                      ? evalData.staticAnalysis.metrics.f1Score
-                      : 'Not evaluated'}
+                    {evalData.staticAnalysis?.metrics?.f1Score ?? 'Not evaluated'}
                   </td>
                   <td>
-                    {evalData.staticAnalysis?.metrics?.falsePositiveRate !== 'Not evaluated'
-                      ? `${(evalData.staticAnalysis.metrics.falsePositiveRate * 100).toFixed(1)}%`
-                      : 'Not evaluated'}
+                    {formatPercent(evalData.staticAnalysis?.metrics?.falsePositiveRate)}
                   </td>
                   <td>
-                    {evalData.staticAnalysis?.metrics?.accuracy !== 'Not evaluated'
-                      ? `${(evalData.staticAnalysis.metrics.accuracy * 100).toFixed(1)}%`
-                      : 'Not evaluated'}
+                    {formatPercent(evalData.staticAnalysis?.metrics?.accuracy)}
                   </td>
                   <td>{evalData.staticAnalysis?.averageRuntimeMs} ms</td>
                 </tr>
@@ -247,27 +268,27 @@ public class GodOrderManager {
                   <td>
                     {evalData.aiAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.aiAnalysis?.metrics?.precision * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.aiAnalysis?.metrics?.precision)}
                   </td>
                   <td>
                     {evalData.aiAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.aiAnalysis?.metrics?.recall * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.aiAnalysis?.metrics?.recall)}
                   </td>
                   <td>
                     {evalData.aiAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : evalData.aiAnalysis?.metrics?.f1Score}
+                      : (evalData.aiAnalysis?.metrics?.f1Score ?? 'Not evaluated')}
                   </td>
                   <td>
                     {evalData.aiAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.aiAnalysis?.metrics?.falsePositiveRate * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.aiAnalysis?.metrics?.falsePositiveRate)}
                   </td>
                   <td>
                     {evalData.aiAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.aiAnalysis?.metrics?.accuracy * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.aiAnalysis?.metrics?.accuracy)}
                   </td>
                   <td>{evalData.aiAnalysis?.averageRuntimeMs ? `${evalData.aiAnalysis.averageRuntimeMs} ms` : 'N/A'}</td>
                 </tr>
@@ -284,27 +305,27 @@ public class GodOrderManager {
                   <td style={{ color: '#38bdf8', fontWeight: 700 }}>
                     {evalData.hybridAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.hybridAnalysis?.metrics?.precision * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.hybridAnalysis?.metrics?.precision)}
                   </td>
                   <td style={{ color: '#34d399', fontWeight: 700 }}>
                     {evalData.hybridAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.hybridAnalysis?.metrics?.recall * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.hybridAnalysis?.metrics?.recall)}
                   </td>
                   <td style={{ color: '#a78bfa', fontWeight: 700 }}>
                     {evalData.hybridAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : evalData.hybridAnalysis?.metrics?.f1Score}
+                      : (evalData.hybridAnalysis?.metrics?.f1Score ?? 'Not evaluated')}
                   </td>
                   <td>
                     {evalData.hybridAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.hybridAnalysis?.metrics?.falsePositiveRate * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.hybridAnalysis?.metrics?.falsePositiveRate)}
                   </td>
                   <td>
                     {evalData.hybridAnalysis?.status === 'SKIPPED'
                       ? <span style={{ color: 'var(--text-dim)' }}>API Key Required</span>
-                      : `${(evalData.hybridAnalysis?.metrics?.accuracy * 100).toFixed(1)}%`}
+                      : formatPercent(evalData.hybridAnalysis?.metrics?.accuracy)}
                   </td>
                   <td>{evalData.hybridAnalysis?.averageRuntimeMs ? `${evalData.hybridAnalysis.averageRuntimeMs} ms` : 'N/A'}</td>
                 </tr>
