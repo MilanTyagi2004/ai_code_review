@@ -55,17 +55,23 @@ router.get('/', (req, res) => {
  */
 router.post('/test', async (req, res) => {
     const { provider = 'gemini', apiKey, model } = req.body;
-    const keyToUse = apiKey || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
+    const normalizedProvider = provider.toLowerCase();
+    const envKeyForProvider = normalizedProvider === 'openai'
+        ? process.env.OPENAI_API_KEY
+        : normalizedProvider === 'groq'
+            ? process.env.GROQ_API_KEY
+            : process.env.GEMINI_API_KEY;
+    const keyToUse = apiKey || envKeyForProvider;
 
-    if (!keyToUse && provider !== 'ollama') {
+    if (!keyToUse && normalizedProvider !== 'ollama') {
         return res.status(400).json({
             success: false,
-            message: 'No API key provided for connectivity test.'
+            message: `No API key provided for ${normalizedProvider} connectivity test.`
         });
     }
 
     try {
-        if (provider === 'gemini') {
+        if (normalizedProvider === 'gemini') {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model || 'gemini-2.0-flash'}:generateContent?key=${keyToUse}`;
             const apiRes = await fetch(url, {
                 method: 'POST',
@@ -83,15 +89,20 @@ router.post('/test', async (req, res) => {
 
             return res.json({ success: true, message: 'Google Gemini API connection verified successfully!' });
 
-        } else if (provider === 'openai') {
-            const apiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+        } else if (normalizedProvider === 'openai' || normalizedProvider === 'groq') {
+            const endpoint = normalizedProvider === 'groq'
+                ? 'https://api.groq.com/openai/v1/chat/completions'
+                : 'https://api.openai.com/v1/chat/completions';
+            const defaultModel = normalizedProvider === 'groq' ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini';
+
+            const apiRes = await fetch(endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${keyToUse}`
                 },
                 body: JSON.stringify({
-                    model: model || 'gpt-4o-mini',
+                    model: model || defaultModel,
                     messages: [{ role: 'user', content: 'Say OK' }],
                     max_tokens: 5
                 })
@@ -102,10 +113,23 @@ router.post('/test', async (req, res) => {
                 return res.status(apiRes.status).json({ success: false, error: errText });
             }
 
-            return res.json({ success: true, message: 'OpenAI API connection verified successfully!' });
+            const label = normalizedProvider === 'groq' ? 'Groq' : 'OpenAI';
+            return res.json({ success: true, message: `${label} API connection verified successfully!` });
+
+        } else if (normalizedProvider === 'ollama') {
+            const apiRes = await fetch('http://localhost:11434/api/tags', {
+                method: 'GET'
+            });
+
+            if (!apiRes.ok) {
+                const errText = await apiRes.text();
+                return res.status(apiRes.status).json({ success: false, error: errText });
+            }
+
+            return res.json({ success: true, message: 'Local Ollama server connection verified successfully!' });
         }
 
-        res.json({ success: true, message: 'Provider connection test passed.' });
+        return res.status(400).json({ success: false, message: `Unsupported provider: ${provider}` });
 
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });

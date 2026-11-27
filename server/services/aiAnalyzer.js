@@ -83,7 +83,12 @@ export async function runAIAnalysis(sourceCode, options = {}) {
     }
 
     const provider = (options.provider || process.env.AI_PROVIDER || 'gemini').toLowerCase();
-    const apiKey = options.apiKey || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY;
+    const envKeyForProvider = provider === 'openai'
+        ? process.env.OPENAI_API_KEY
+        : provider === 'groq'
+            ? process.env.GROQ_API_KEY
+            : process.env.GEMINI_API_KEY;
+    const apiKey = options.apiKey !== undefined ? options.apiKey : envKeyForProvider;
     const model = options.model || (provider === 'openai' ? 'gpt-4o' : provider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.0-flash');
     const temperature = typeof options.temperature === 'number' ? options.temperature : 0.0;
 

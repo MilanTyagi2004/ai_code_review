@@ -1,15 +1,20 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { runStaticAnalysis } from './staticAnalyzer.js';
 import { runAIAnalysis } from './aiAnalyzer.js';
 import { runHybridAnalysis } from './hybridAnalyzer.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SAMPLES_DIR = path.resolve(__dirname, '..', '..', 'samples');
 
 // Built-in benchmark test fixtures with verified ground truth reference labels
 export const BUILTIN_FIXTURES = [
     {
         id: 'fixture_clean',
         name: 'CleanSample.java',
-        filePath: path.resolve('..', 'samples', 'CleanSample.java'),
+        filePath: path.join(SAMPLES_DIR, 'CleanSample.java'),
         description: 'Clean Java class adhering to SOLID principles and clean coding standards.',
         expectedLabel: 'CLEAN',
         groundTruthSmells: [] // 0 expected defects (used for True Negative / FPR testing)
@@ -17,7 +22,7 @@ export const BUILTIN_FIXTURES = [
     {
         id: 'fixture_complex_calc',
         name: 'ComplexCalculator.java',
-        filePath: path.resolve('..', 'samples', 'ComplexCalculator.java'),
+        filePath: path.join(SAMPLES_DIR, 'ComplexCalculator.java'),
         description: 'High cyclomatic complexity, cognitive complexity, deeply nested ifs, and long parameter list.',
         expectedLabel: 'SMELLY',
         groundTruthSmells: [
@@ -30,7 +35,7 @@ export const BUILTIN_FIXTURES = [
     {
         id: 'fixture_god_order',
         name: 'GodOrderManager.java',
-        filePath: path.resolve('..', 'samples', 'GodOrderManager.java'),
+        filePath: path.join(SAMPLES_DIR, 'GodOrderManager.java'),
         description: 'MLCQ canonical smells: God Class / Blob, Data Class, Feature Envy, Long Method.',
         expectedLabel: 'SMELLY',
         groundTruthSmells: [
@@ -43,7 +48,7 @@ export const BUILTIN_FIXTURES = [
     {
         id: 'fixture_resource_leak',
         name: 'ResourceLeakDemo.java',
-        filePath: path.resolve('..', 'samples', 'ResourceLeakDemo.java'),
+        filePath: path.join(SAMPLES_DIR, 'ResourceLeakDemo.java'),
         description: 'CloseResource unclosed streams, empty catch block, unused private field, console logging.',
         expectedLabel: 'SMELLY',
         groundTruthSmells: [
@@ -176,6 +181,15 @@ async function evaluateMethodOnFixtures(methodName, fixtures, aiOptions) {
             } else {
                 fp += predictedFindings.length;
             }
+            fixtureReports.push({
+                fixtureName: fixture.name,
+                expectedSmells: 0,
+                detectedFindings: predictedFindings.length,
+                truePositives: 0,
+                falsePositives: predictedFindings.length,
+                falseNegatives: 0,
+                runtimeMs: runtime
+            });
         } else {
             const matchedTruthSet = new Set();
             let fixtureTp = 0;
@@ -238,7 +252,13 @@ export async function runComparativeEvaluation(aiOptions = {}, customFixtures = 
     let aiEval = null;
     let hybridEval = null;
 
-    const hasAiKey = Boolean(aiOptions.apiKey || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY);
+    const provider = (aiOptions.provider || process.env.AI_PROVIDER || 'gemini').toLowerCase();
+    const envKeyForProvider = provider === 'openai'
+        ? process.env.OPENAI_API_KEY
+        : provider === 'groq'
+            ? process.env.GROQ_API_KEY
+            : process.env.GEMINI_API_KEY;
+    const hasAiKey = Boolean(aiOptions.apiKey || envKeyForProvider || provider === 'ollama');
 
     if (hasAiKey) {
         aiEval = await evaluateMethodOnFixtures('AI', fixturesToRun, aiOptions);

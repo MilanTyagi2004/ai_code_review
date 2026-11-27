@@ -87,7 +87,12 @@ export async function runHybridAnalysis(sourceCode, fileName = 'SubmittedCode.ja
     const staticFindings = staticResult.findings || [];
 
     const provider = (aiOptions.provider || process.env.AI_PROVIDER || 'gemini').toLowerCase();
-    const apiKey = aiOptions.apiKey || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY;
+    const envKeyForProvider = provider === 'openai'
+        ? process.env.OPENAI_API_KEY
+        : provider === 'groq'
+            ? process.env.GROQ_API_KEY
+            : process.env.GEMINI_API_KEY;
+    const apiKey = aiOptions.apiKey !== undefined ? aiOptions.apiKey : envKeyForProvider;
     const model = aiOptions.model || (provider === 'openai' ? 'gpt-4o' : provider === 'groq' ? 'llama-3.3-70b-versatile' : 'gemini-2.0-flash');
     const temperature = typeof aiOptions.temperature === 'number' ? aiOptions.temperature : 0.0;
 
