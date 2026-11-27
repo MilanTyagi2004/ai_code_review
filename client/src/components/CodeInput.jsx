@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import Editor from '@monaco-editor/react';
-import { Upload, Play, Shield, Sparkles, GitMerge, FileCode, AlertCircle, RefreshCw } from 'lucide-react';
+import { Upload, Play, FileCode, AlertCircle, RotateCcw } from 'lucide-react';
 
 const SAMPLE_CODES = {
   clean: `package samples;
@@ -250,6 +250,7 @@ export default function CodeInput({
       setCode(event.target.result || '');
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const loadSample = (sampleKey, sampleName) => {
@@ -257,16 +258,45 @@ export default function CodeInput({
     setFileName(sampleName);
   };
 
+  const handleEditorWillMount = (monaco) => {
+    monaco.editor.defineTheme('enterprise-light', {
+      base: 'vs',
+      inherit: true,
+      rules: [
+        { token: 'keyword', foreground: '0550AE', fontStyle: 'bold' },
+        { token: 'type', foreground: '1F2328' },
+        { token: 'comment', foreground: '6E7781', fontStyle: 'italic' },
+        { token: 'string', foreground: '0A3069' },
+        { token: 'number', foreground: '0550AE' }
+      ],
+      colors: {
+        'editor.background': '#FFFFFF',
+        'editor.foreground': '#1F2328',
+        'editor.lineHighlightBackground': '#F8FAFC',
+        'editor.lineHighlightBorder': '#EEF2F6',
+        'editorLineNumber.foreground': '#8C959F',
+        'editorLineNumber.activeForeground': '#1F2328',
+        'editorGutter.background': '#F8FAFC',
+        'editor.selectionBackground': '#DDF4FF',
+        'editorIndentGuide.background': '#E2E8F0',
+        'editorIndentGuide.activeBackground': '#CBD5E1'
+      }
+    });
+  };
+
+  const lineCount = code ? code.split('\n').length : 0;
+  const sizeKb = ((new Blob([code || '']).size) / 1024).toFixed(1);
+
   return (
     <div className="workspace-grid" id="code-workspace-view">
-      {/* Left Column: Monaco Java Editor */}
+      {/* Left Main Section (~75%): IDE Editor Workspace */}
       <div className="editor-card" id="code-editor-container">
         <div className="editor-toolbar">
           <div className="toolbar-file-info" id="active-file-indicator">
-            <FileCode size={18} color="#38bdf8" />
+            <FileCode size={16} color="#0969DA" />
             <span style={{ fontWeight: 600 }}>{fileName}</span>
-            <span style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>
-              ({code ? code.split('\n').length : 0} lines)
+            <span className="toolbar-file-badge">
+              {lineCount} {lineCount === 1 ? 'line' : 'lines'}
             </span>
           </div>
 
@@ -281,21 +311,23 @@ export default function CodeInput({
             />
             <button
               id="upload-java-file-btn"
+              type="button"
               className="btn-secondary"
               onClick={() => fileInputRef.current?.click()}
-              title="Upload local .java file"
+              title="Upload local .java source file"
             >
               <Upload size={14} />
-              <span>Upload .java</span>
+              <span>Upload Java File</span>
             </button>
 
             <button
               id="clear-editor-btn"
+              type="button"
               className="btn-secondary"
               onClick={() => setCode('')}
               title="Clear code editor"
             >
-              <RefreshCw size={14} />
+              <RotateCcw size={14} />
               <span>Clear</span>
             </button>
           </div>
@@ -305,91 +337,128 @@ export default function CodeInput({
           <Editor
             height="100%"
             language="java"
-            theme="vs-dark"
+            theme="enterprise-light"
+            beforeMount={handleEditorWillMount}
             value={code}
             onChange={(val) => setCode(val || '')}
             options={{
               minimap: { enabled: false },
-              fontSize: 14,
-              fontFamily: "'JetBrains Mono', Consolas, monospace",
+              fontSize: 13.5,
+              lineHeight: 21,
+              fontFamily: "'JetBrains Mono', 'SFMono-Regular', Consolas, monospace",
               scrollBeyondLastLine: false,
               automaticLayout: true,
               tabSize: 4,
               renderLineHighlight: 'all',
-              lineNumbers: 'on'
+              lineNumbers: 'on',
+              glyphMargin: false,
+              folding: true,
+              padding: { top: 12, bottom: 12 },
+              scrollbar: {
+                verticalScrollbarSize: 10,
+                horizontalScrollbarSize: 10
+              }
             }}
           />
         </div>
+
+        <div className="editor-footer-bar">
+          <span>Language: Java (JDK 17+)</span>
+          <span>UTF-8 &bull; {sizeKb} KB / 500 KB max</span>
+        </div>
       </div>
 
-      {/* Right Column: Mode Selector, Fixture Samples, and Execution */}
-      <div className="control-panel" id="analysis-control-panel">
-        {/* Analysis Mode Selection */}
+      {/* Right Sidebar (~25%): Review Configuration & Benchmark Samples */}
+      <aside className="control-panel" id="analysis-control-panel">
+        {/* Review Type Selection */}
         <div>
-          <div className="section-label">Select Review Paradigm</div>
+          <h2 className="sidebar-section-heading">Select Review Type</h2>
 
-          {/* Mode 1: Static */}
-          <div
-            id="mode-selector-static"
-            className={`mode-card ${selectedMode === 'static' ? 'selected' : ''}`}
-            onClick={() => setSelectedMode('static')}
-          >
-            <div className="mode-header">
-              <div className="mode-title">
-                <Shield size={18} color="#fbbf24" />
-                <span>Static Analysis</span>
+          <div className="review-options-list" role="radiogroup" aria-label="Select Review Type">
+            {/* Option 1: Static Analysis (PMD) */}
+            <label
+              id="mode-selector-static"
+              className={`mode-card ${selectedMode === 'static' ? 'selected' : ''}`}
+              onClick={() => setSelectedMode('static')}
+            >
+              <input
+                type="radio"
+                name="reviewMode"
+                className="mode-radio"
+                value="static"
+                checked={selectedMode === 'static'}
+                onChange={() => setSelectedMode('static')}
+              />
+              <div className="mode-content">
+                <div className="mode-header">
+                  <span className="mode-title">Static Analysis (PMD)</span>
+                </div>
+                <p className="mode-desc">
+                  Rule-based code analysis. Detects code smells, complexity and coding standard violations.
+                </p>
               </div>
-              <span className="mode-badge static">PMD 7</span>
-            </div>
-            <p className="mode-desc">
-              Deterministic, rule-based static verification. 100% offline, zero API key required.
-            </p>
-          </div>
+            </label>
 
-          {/* Mode 2: AI-Based */}
-          <div
-            id="mode-selector-ai"
-            className={`mode-card ${selectedMode === 'ai' ? 'selected' : ''}`}
-            onClick={() => setSelectedMode('ai')}
-          >
-            <div className="mode-header">
-              <div className="mode-title">
-                <Sparkles size={18} color="#c084fc" />
-                <span>AI-Based Review</span>
+            {/* Option 2: Code Quality Review */}
+            <label
+              id="mode-selector-ai"
+              className={`mode-card ${selectedMode === 'ai' ? 'selected' : ''}`}
+              onClick={() => setSelectedMode('ai')}
+            >
+              <input
+                type="radio"
+                name="reviewMode"
+                className="mode-radio"
+                value="ai"
+                checked={selectedMode === 'ai'}
+                onChange={() => setSelectedMode('ai')}
+              />
+              <div className="mode-content">
+                <div className="mode-header">
+                  <span className="mode-title">Code Quality Review</span>
+                </div>
+                <p className="mode-desc">
+                  Analyzes readability, maintainability and software design.
+                </p>
               </div>
-              <span className="mode-badge ai">LLM</span>
-            </div>
-            <p className="mode-desc">
-              Contextual analysis detecting architectural smells and maintainability anti-patterns.
-            </p>
-          </div>
+            </label>
 
-          {/* Mode 3: Grounded Hybrid */}
-          <div
-            id="mode-selector-hybrid"
-            className={`mode-card ${selectedMode === 'hybrid' ? 'selected' : ''}`}
-            onClick={() => setSelectedMode('hybrid')}
-          >
-            <div className="mode-header">
-              <div className="mode-title">
-                <GitMerge size={18} color="#34d399" />
-                <span>Grounded Hybrid</span>
+            {/* Option 3: Grounded Hybrid Review */}
+            <label
+              id="mode-selector-hybrid"
+              className={`mode-card ${selectedMode === 'hybrid' ? 'selected' : ''}`}
+              onClick={() => setSelectedMode('hybrid')}
+            >
+              <input
+                type="radio"
+                name="reviewMode"
+                className="mode-radio"
+                value="hybrid"
+                checked={selectedMode === 'hybrid'}
+                onChange={() => setSelectedMode('hybrid')}
+              />
+              <div className="mode-content">
+                <div className="mode-header">
+                  <span className="mode-title">Grounded Hybrid Review</span>
+                </div>
+                <p className="mode-desc">
+                  Combines deterministic static analysis with contextual AI explanations and concrete code fixes.
+                </p>
               </div>
-              <span className="mode-badge hybrid">Recommended</span>
-            </div>
-            <p className="mode-desc">
-              Static verification grounded with contextual AI explanations and concrete fix diffs.
-            </p>
+            </label>
           </div>
         </div>
 
-        {/* Quick Load Benchmark Fixtures */}
+        <div className="sidebar-divider" />
+
+        {/* Benchmark Samples */}
         <div>
-          <div className="section-label">Load Benchmark Samples</div>
+          <h2 className="sidebar-section-heading">Benchmark Samples</h2>
           <div className="samples-grid">
             <button
               id="load-sample-clean"
-              className="sample-chip"
+              type="button"
+              className={`sample-chip ${fileName === 'CleanSample.java' ? 'active' : ''}`}
               onClick={() => loadSample('clean', 'CleanSample.java')}
               title="Clean Java class (0 defects expected)"
             >
@@ -397,7 +466,8 @@ export default function CodeInput({
             </button>
             <button
               id="load-sample-calculator"
-              className="sample-chip"
+              type="button"
+              className={`sample-chip ${fileName === 'ComplexCalculator.java' ? 'active' : ''}`}
               onClick={() => loadSample('calculator', 'ComplexCalculator.java')}
               title="Cyclomatic & Cognitive Complexity"
             >
@@ -405,7 +475,8 @@ export default function CodeInput({
             </button>
             <button
               id="load-sample-god"
-              className="sample-chip"
+              type="button"
+              className={`sample-chip ${fileName === 'GodOrderManager.java' ? 'active' : ''}`}
               onClick={() => loadSample('godClass', 'GodOrderManager.java')}
               title="God Class, Feature Envy, Data Class"
             >
@@ -413,7 +484,8 @@ export default function CodeInput({
             </button>
             <button
               id="load-sample-leak"
-              className="sample-chip"
+              type="button"
+              className={`sample-chip ${fileName === 'ResourceLeakDemo.java' ? 'active' : ''}`}
               onClick={() => loadSample('leak', 'ResourceLeakDemo.java')}
               title="Resource Leaks & Empty Catch"
             >
@@ -427,27 +499,29 @@ export default function CodeInput({
           <div
             id="analysis-error-banner"
             style={{
-              padding: '0.85rem',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(244, 63, 94, 0.15)',
-              border: '1px solid rgba(244, 63, 94, 0.3)',
-              color: '#fda4af',
-              fontSize: '0.825rem',
+              padding: '0.75rem',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--status-error-bg)',
+              border: '1px solid var(--status-error-border)',
+              color: 'var(--status-error)',
+              fontSize: '0.8rem',
               display: 'flex',
               alignItems: 'flex-start',
-              gap: '0.5rem'
+              gap: '0.5rem',
+              lineHeight: 1.45
             }}
           >
-            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
             <div>
-              <strong>Analysis Error:</strong> {error}
+              <strong>Review Error:</strong> {error}
             </div>
           </div>
         )}
 
-        {/* Start Analysis Button */}
+        {/* Execute Review Button */}
         <button
           id="start-analysis-submit-btn"
+          type="button"
           className="btn-primary"
           onClick={onAnalyze}
           disabled={isLoading || !code.trim()}
@@ -455,16 +529,16 @@ export default function CodeInput({
           {isLoading ? (
             <>
               <div className="spinner"></div>
-              <span>Running {selectedMode.toUpperCase()} Review...</span>
+              <span>Running Code Review...</span>
             </>
           ) : (
             <>
-              <Play size={18} />
-              <span>Execute {selectedMode === 'hybrid' ? 'Grounded Hybrid' : selectedMode === 'ai' ? 'AI Review' : 'PMD Static'} Analysis</span>
+              <Play size={15} />
+              <span>Run Code Review</span>
             </>
           )}
         </button>
-      </div>
+      </aside>
     </div>
   );
 }

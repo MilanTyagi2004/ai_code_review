@@ -1,53 +1,57 @@
 import React from 'react';
-import { ShieldCheck, GitMerge, FileCode, BarChart3, History, Settings } from 'lucide-react';
+import { Code2, FileCode, BarChart3, FlaskConical, History, Settings } from 'lucide-react';
 
 export default function Navbar({ activeTab, setActiveTab, onOpenSettings, pmdStatus = 'Online' }) {
   return (
     <header className="top-navbar" id="main-header">
       <div className="brand-section">
         <div className="brand-icon" id="brand-logo-icon">
-          <ShieldCheck size={24} />
+          <Code2 size={18} strokeWidth={2.2} />
         </div>
         <div>
           <h1 className="brand-title" id="project-main-title">Automated Code Review System</h1>
-          <p className="brand-subtitle" id="project-subtitle">AI &amp; Software Quality Research Platform</p>
+          <p className="brand-subtitle" id="project-subtitle">Software Quality &amp; Code Analysis Platform</p>
         </div>
       </div>
 
-      <nav className="nav-tabs" id="primary-navigation-tabs">
+      <nav className="nav-tabs" id="primary-navigation-tabs" aria-label="Main navigation">
         <button
           id="nav-tab-workspace"
+          type="button"
           className={`nav-tab-btn ${activeTab === 'workspace' ? 'active' : ''}`}
           onClick={() => setActiveTab('workspace')}
         >
-          <FileCode size={16} />
+          <FileCode size={15} />
           <span>Code Input</span>
         </button>
 
         <button
           id="nav-tab-dashboard"
+          type="button"
           className={`nav-tab-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
           onClick={() => setActiveTab('dashboard')}
         >
-          <BarChart3 size={16} />
+          <BarChart3 size={15} />
           <span>Results Dashboard</span>
         </button>
 
         <button
           id="nav-tab-evaluation"
+          type="button"
           className={`nav-tab-btn ${activeTab === 'evaluation' ? 'active' : ''}`}
           onClick={() => setActiveTab('evaluation')}
         >
-          <GitMerge size={16} />
+          <FlaskConical size={15} />
           <span>Research Evaluation</span>
         </button>
 
         <button
           id="nav-tab-history"
+          type="button"
           className={`nav-tab-btn ${activeTab === 'history' ? 'active' : ''}`}
           onClick={() => setActiveTab('history')}
         >
-          <History size={16} />
+          <History size={15} />
           <span>Review History</span>
         </button>
       </nav>
@@ -59,12 +63,13 @@ export default function Navbar({ activeTab, setActiveTab, onOpenSettings, pmdSta
         </div>
 
         <button
+          type="button"
           className="settings-btn"
           id="open-settings-button"
           onClick={onOpenSettings}
-          title="Configure AI API keys & models"
+          title="Configure analysis providers & model parameters"
         >
-          <Settings size={16} />
+          <Settings size={15} />
           <span>Settings</span>
         </button>
       </div>
