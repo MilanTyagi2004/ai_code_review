@@ -1,0 +1,230 @@
+================================================================================
+AUTOMATED CODE REVIEW & SOFTWARE QUALITY IMPROVEMENT SYSTEM
+INDUSTRY-GRADE & RESEARCH EXCELLENCE ROADMAP
+================================================================================
+
+Project Root: D:\E\Autmated code review
+Stack: React 19 + Vite + Monaco Editor | Node.js + Express 5 | PMD 7.28.0 + Java 17 | SQLite (WAL) | Multi-LLM (Gemini, OpenAI, Groq, Ollama)
+
+--------------------------------------------------------------------------------
+0. QUICK BUGS FOUND IN CURRENT CODE (FIX FIRST)
+--------------------------------------------------------------------------------
+
+1. Broken Line Counter in Editor Toolbar
+   - File: client/src/components/CodeInput.jsx (Lines 268-270)
+   - Issue: `code.split('\\n').length` splits on a literal escaped backslash + n,
+     so the UI always displays "(1 lines)".
+   - Fix: Change `code.split('\\n').length` to `code.split('\n').length`.
+
+2. Imported Benchmark Datasets Are Ignored During Evaluation
+   - File: client/src/components/EvaluationTab.jsx (Lines 47-55, 111-129)
+   - Issue: `handleImportDataset` validates the dataset via `POST /api/evaluation/import`,
+     which returns `data.fixtures`, but the component never stores `data.fixtures`
+     in state or sends `customFixtures` in the `POST /api/evaluation/run` body
+     (which currently sends an empty `{}` payload).
+   - Fix: Store `data.fixtures` in component state (e.g., `customFixtures`) and
+     pass `{ customFixtures }` in the request body of `POST /api/evaluation/run`.
+
+3. OS-Dependent Classpath & Working-Directory-Fragile Paths
+   - File: server/services/staticAnalyzer.js (Lines 8-13)
+   - Issue: `CLASSPATH` hardcodes a Windows semicolon (`${CONF_DIR};${LIB_DIR}/*`),
+     which breaks on Linux, macOS, and Docker containers.
+   - Fix: Use Node's `path.delimiter` (`${CONF_DIR}${path.delimiter}${LIB_DIR}/*`).
+   - File: server/services/staticAnalyzer.js (Line 8), server/services/db.js (Line 6),
+     and server/services/evaluator.js (Line 12)
+   - Issue: `path.resolve('..')` and `path.resolve('database')` depend on the current
+     working directory (`process.cwd()`) being `server/`. Launching from the root
+     directory breaks file resolution.
+   - Fix: Resolve paths relative to `import.meta.dirname` (Node 20.11+ / 22+).
+
+4. Missing Connectivity Tests for Groq and Ollama
+   - File: server/routes/config.js (Lines 56-109)
+   - Issue: `POST /api/config/test` only tests `gemini` and `openai`, returning a
+     hardcoded `{ success: true, message: 'Provider connection test passed.' }`
+     for `groq` and `ollama` without making a real network call.
+   - Fix: Add real verification branches for Groq (`https://api.groq.com/openai/v1/chat/completions`)
+     and Ollama (`http://localhost:11434/api/tags` or `/api/chat`).
+
+
+--------------------------------------------------------------------------------
+1. FLAGSHIP DIFFERENTIATORS (TO MAKE THE PROJECT TRULY OUTSTANDING)
+--------------------------------------------------------------------------------
+
+A. Closed-Loop "Self-Healing" & Automated Fix Verification
+   - Current Gap:
+     In `server/services/hybridAnalyzer.js`, PMD grounds the *detection* of issues,
+     so findings are labeled `HYBRID_CONFIRMED`. However, the LLM's `proposedSnippet`
+     (the suggested code fix) is completely unverified—it may fail to compile or
+     introduce new PMD violations.
+   - What to Introduce:
+     * Build an automated **Verification Loop**: patch the LLM's `proposedSnippet`
+       into the original Java source file in an isolated temp directory, run `javac`
+       syntax checking + a second pass of PMD 7 on the patched file, and compute
+       the **Violation Delta** (e.g., `4 violations -> 0 violations`).
+     * Tag verified refactorings with a **`COMPILE_AND_PMD_VERIFIED`** badge.
+     * If the patched code fails compilation or still triggers the rule, automatically
+       re-prompt the LLM once with the compiler/PMD feedback (Self-Healing Agent loop).
+     * Impact: Elevates the system from a passive reviewer into a **Verified
+       Self-Healing Code Quality Agent**.
+
+B. Quantitative "Before vs. After" Software Quality & Tech-Debt Scoring
+   - Current Gap:
+     `client/src/components/Dashboard.jsx` shows raw violation counts and severities,
+     but lacks a unified software engineering health index.
+   - What to Introduce:
+     * Compute quantitative software metrics per file:
+       - **Maintainability Index (0-100)** & **Letter Rating (A to E)**
+       - **Cyclomatic & Cognitive Complexity Density**
+       - **Estimated Technical Debt Remediation Time** (in minutes, SonarQube-style)
+       - **Quality Gate Verdict (`PASSED` / `FAILED`)**
+     * When a user applies AI refactorings, display a live **Before vs. After Delta Card**
+       (e.g., `Maintainability Index: 54 (Grade D) -> 89 (Grade A) | Tech Debt: -35 mins`).
+
+C. Interactive Monaco `<DiffEditor>` + 1-Click Auto-Apply & Inline Diagnostics
+   - Current Gap:
+     `@monaco-editor/react` is already installed (`client/package.json`), yet
+     `Dashboard.jsx` renders diffs in plain `<pre>` blocks and separates the editor
+     from the results across different tabs.
+   - What to Introduce:
+     * Replace static `<pre>` blocks in `Dashboard.jsx` with Monaco's native side-by-side
+       **`<DiffEditor>`** for rich syntax-highlighted character and line-level diffs.
+     * Add an **"Apply Fix to Editor & Re-Verify"** button on each finding card that
+       patches the source code in-place and re-runs PMD to prove the issue is resolved.
+     * Inject findings directly into the Monaco Editor using `monaco.editor.setModelMarkers()`
+       so violations render as **IDE-style red/yellow squiggly underlines** with hover
+       explanations and quick-fix actions.
+
+
+--------------------------------------------------------------------------------
+2. INDUSTRY-GRADE ENGINEERING & DEVSECOPS CAPABILITIES
+--------------------------------------------------------------------------------
+
+A. GitHub Pull Request / Git Diff Review Mode
+   - Why It Matters:
+     In production engineering workflows, code reviews happen on **Pull Requests and
+     Git Diffs**, not single pasted files.
+   - What to Introduce:
+     * Add a **"GitHub PR / Git Diff"** input mode in `CodeInput.jsx` that accepts a
+       public GitHub PR URL (e.g., `https://github.com/owner/repo/pull/42`) or a raw
+       unified `.diff` / `.patch` file.
+     * Fetch changed `.java` files via the GitHub REST API, execute PMD + Grounded Hybrid
+       review scoped to modified line ranges/hunks, and optionally post inline review
+       comments back to the GitHub PR.
+
+B. SARIF 2.1.0 Standard Export & CI/CD CLI Quality Gate
+   - Why It Matters:
+     `server/routes/history.js` currently exports custom JSON and CSV. Industry static
+     analysis and DevSecOps platforms standardize on **SARIF (Static Analysis Results
+     Interchange Format)**.
+   - What to Introduce:
+     * Add `GET /api/history/:id/export/sarif` to export findings in **SARIF v2.1.0**
+       format (PMD 7 also natively supports `-f sarif`). SARIF files integrate directly
+       with **GitHub Code Scanning / Security tab** and the VS Code SARIF Viewer extension.
+     * Create a CLI runner (`bin/acr-cli.js`) and a sample `.github/workflows/code-review.yml`
+       GitHub Action that runs on every PR and fails the build if a configurable Quality
+       Gate is breached (e.g., `CRITICAL > 0` or `HIGH > 2`).
+
+C. Security (SAST) Ruleset, Concurrency & CWE / OWASP Top 10 Mapping + Clone Detection
+   - Current Gap:
+     `server/config/pmd-ruleset.xml` only includes `design`, `bestpractices`,
+     `errorprone`, `codestyle`, and 2 `performance` rules—zero security or
+     multithreading rules.
+   - What to Introduce:
+     * Expand `pmd-ruleset.xml` with PMD 7's `category/java/security.xml` (Hardcoded
+       Crypto Keys, Insecure Crypto IV) and `category/java/multithreading.xml`
+       (DoubleCheckedLocking, NonThreadSafeSingleton, UnsynchronizedStaticFormatter).
+     * Map every static rule and AI smell to **CWE IDs** (e.g., `CWE-404: Improper
+       Resource Shutdown or Release` for `CloseResource`, `CWE-390: Detection of Error
+       Condition Without Action` for `EmptyCatchBlock`) and **OWASP Top 10** categories.
+     * Enable **PMD CPD (Copy/Paste Detector)**—already bundled in your
+       `tools/pmd-bin-7.28.0` binary—to detect duplicated code blocks / clones.
+
+
+--------------------------------------------------------------------------------
+3. RESEARCH & EVALUATION RIGOR UPGRADES
+--------------------------------------------------------------------------------
+
+1. Two-Pass Progressive Streaming via Server-Sent Events (SSE)
+   - Instead of blocking the UI for 5-15 seconds in Hybrid mode while waiting for both
+     PMD and the LLM, stream deterministic PMD findings to the frontend in `<1.5s` via
+     SSE, then progressively enrich each finding card with AI explanations and diffs as
+     they stream in.
+
+2. AST / Line-Interval Overlap Matching in Benchmark Evaluator
+   - In `server/services/evaluator.js` (Lines 84-94), ground-truth matching uses a fixed
+     `Math.abs(finding.line - truth.line) <= 8` tolerance. This causes false negatives
+     on class-level (`GodClass`) or long-method smells where PMD flags the declaration
+     line and the LLM flags an inner block.
+   - Upgrade matching to check **`[line, endLine]` interval overlap**
+     (`Math.max(startA, startB) <= Math.min(endA, endB)`) alongside normalized smell
+     taxonomy matching.
+
+3. Per-Smell Taxonomy Breakdown & Ablation Matrix
+   - In `EvaluationTab.jsx`, break down Precision, Recall, and F1 across two distinct
+     smell categories:
+     * **Structural / Metric Smells** (`CyclomaticComplexity`, `ExcessiveParameterList`,
+       `CloseResource`) -> where Static Analysis excels.
+     * **Semantic / Architectural Smells** (`FeatureEnvy`, `DataClass`, `DomainCohesion`)
+       -> where AI and Grounded Hybrid provide massive recall gains.
+   - This directly visualizes *why* the Grounded Hybrid architecture achieves superior
+     F1-score over either standalone paradigm.
+
+4. LLM Token Usage, Cost ($), and Latency Breakdown Telemetry
+   - Extract `usageMetadata` (Gemini) and `usage` (OpenAI/Groq) token counts in
+     `server/services/aiAnalyzer.js` and `server/services/hybridAnalyzer.js`.
+   - Record prompt tokens, completion tokens, and estimated API cost per review in
+     SQLite and display them in the Evaluation benchmark table.
+
+
+--------------------------------------------------------------------------------
+4. PRODUCTION HARDENING & ARCHITECTURE POLISH
+--------------------------------------------------------------------------------
+
+1. Content-Addressed Caching (SQLite SHA-256 Cache)
+   - Compute `SHA-256(sourceCode + mode + provider + model + temperature)` before
+     running analysis. Return cached results in `<5ms` (with a `"Force Re-run"` toggle)
+     to save LLM API quota and speed up repeated demos.
+
+2. JVM Startup Optimization & PMD Incremental Cache
+   - Spawning a cold `java` subprocess per single file in `staticAnalyzer.js` incurs a
+     1.5-3.0s JVM startup penalty. Pass PMD's `--cache <cacheFile>` flag and batch
+     multi-file benchmark evaluations into a single PMD CLI invocation to cut benchmark
+     runtime by 60-75%.
+
+3. Multi-Stage Dockerization (`Dockerfile` & `docker-compose.yml`)
+   - Package Node.js 22 + OpenJDK 17 JRE + bundled PMD 7.28.0 into a single reproducible
+     container so anyone can run the entire platform with `docker compose up --build`
+     without manually installing Java 17 or configuring system PATHs.
+
+4. API Security & Schema Validation
+   - Add `helmet`, `express-rate-limit`, and `zod` schema validation on all Express
+     endpoints (`server/routes/*.js`) and LLM JSON output schemas.
+
+
+--------------------------------------------------------------------------------
+5. RECOMMENDED IMPLEMENTATION PHASING
+--------------------------------------------------------------------------------
+
+[Phase 1: Immediate Bug Fixes & Stability] (COMPLETED)
+  [x] Fix line count regex in `client/src/components/CodeInput.jsx`
+  [x] Wire `customFixtures` state and auto-detect JSON/CSV in `client/src/components/EvaluationTab.jsx`
+  [x] Fix cross-platform `path.delimiter` and `import.meta.url` resolution in `server/services/*`
+  [x] Add real Groq & Ollama connectivity checks and provider-specific env key resolution in `server/routes/config.js`, `aiAnalyzer.js`, `hybridAnalyzer.js`, and `evaluator.js`
+  [x] Persist `sourceCode` and `id` in SQLite history JSON and expose Human Evaluation button across all review modes
+  [x] Resolve all 22 `oxlint` warnings across frontend components
+
+[Phase 2: Flagship Interactive & Self-Healing Features]
+  [ ] Implement Closed-Loop Fix Verification (patch -> re-run PMD -> verify violation drop)
+  [ ] Add Monaco `<DiffEditor>`, inline editor squiggly markers, and 1-Click Apply Fix
+  [ ] Add Maintainability Index (0-100), Tech Debt (mins), and Before/After Quality Delta
+
+[Phase 3: Industry & DevSecOps Integrations]
+  [ ] Add SARIF 2.1.0 export endpoint (`GET /api/history/:id/export/sarif`)
+  [ ] Expand `pmd-ruleset.xml` with Security & Multithreading rules + CWE/OWASP tags
+  [ ] Add GitHub PR / Git Diff review support and CLI Quality Gate script
+
+[Phase 4: Research Rigor & Production Deployment]
+  [ ] Add Per-Smell Ablation Matrix, Interval-Overlap Matching, and Token/Cost Telemetry
+  [ ] Add SHA-256 SQLite analysis caching and SSE progressive streaming
+  [ ] Add `Dockerfile` and `docker-compose.yml`
+================================================================================
