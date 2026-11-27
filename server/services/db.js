@@ -1,9 +1,13 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 
-const DB_DIR = path.resolve('database');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SERVER_ROOT = path.resolve(__dirname, '..');
+const DB_DIR = path.join(SERVER_ROOT, 'database');
 if (!fs.existsSync(DB_DIR)) {
     fs.mkdirSync(DB_DIR, { recursive: true });
 }
@@ -53,6 +57,7 @@ db.exec(`
  */
 export function saveAnalysis(analysisResult, originalFileName = 'SubmittedCode.java') {
     const id = `rev_${uuidv4().substring(0, 10)}`;
+    const recordToStore = { ...analysisResult, id, fileName: analysisResult.fileName || originalFileName };
     const stmt = db.prepare(`
         INSERT INTO analyses (
             id, filename, mode, total_violations, execution_duration_ms, summary, created_at, result_json
@@ -62,15 +67,15 @@ export function saveAnalysis(analysisResult, originalFileName = 'SubmittedCode.j
     stmt.run(
         id,
         originalFileName,
-        analysisResult.mode || 'static',
-        analysisResult.totalViolations || (analysisResult.findings ? analysisResult.findings.length : 0),
-        analysisResult.executionDurationMs || 0,
-        analysisResult.summary || '',
-        analysisResult.analyzedAt || new Date().toISOString(),
-        JSON.stringify(analysisResult)
+        recordToStore.mode || 'static',
+        recordToStore.totalViolations || (recordToStore.findings ? recordToStore.findings.length : 0),
+        recordToStore.executionDurationMs || 0,
+        recordToStore.summary || '',
+        recordToStore.analyzedAt || new Date().toISOString(),
+        JSON.stringify(recordToStore)
     );
 
-    return { ...analysisResult, id };
+    return recordToStore;
 }
 
 /**

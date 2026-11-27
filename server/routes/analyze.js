@@ -96,13 +96,13 @@ router.post('/', handleUpload, async (req, res, next) => {
             });
         }
 
-        // Persist analysis in SQLite history
+        // Persist analysis (including sourceCode) in SQLite history
+        result.sourceCode = sourceCode;
         const savedRecord = saveAnalysis(result, fileName);
 
         return res.json({
             success: true,
-            ...savedRecord,
-            sourceCode: sourceCode
+            ...savedRecord
         });
 
     } catch (err) {
