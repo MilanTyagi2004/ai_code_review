@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Navbar from './components/Navbar';
 import CodeInput from './components/CodeInput';
 import Dashboard from './components/Dashboard';
@@ -125,7 +125,7 @@ export default function App() {
       // Seamlessly navigate to Dashboard to view results
       setActiveTab('dashboard');
 
-    } catch (networkErr) {
+    } catch {
       setError(`Cannot reach backend server at ${API_BASE_URL}. Ensure server is running on port 5000.`);
     } finally {
       setIsLoading(false);
@@ -138,7 +138,7 @@ export default function App() {
       const res = await fetch(`${API_BASE_URL}/history/${id}`);
       const data = await res.json();
       if (data && data.result) {
-        setAnalysisResult(data.result);
+        setAnalysisResult({ ...data.result, id: data.id });
         if (data.result.sourceCode) {
           setCode(data.result.sourceCode);
         }

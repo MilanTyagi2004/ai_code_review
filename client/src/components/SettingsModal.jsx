@@ -1,26 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Settings, Key, Cpu, Sliders, CheckCircle, AlertCircle, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Settings, CheckCircle, AlertCircle, X } from 'lucide-react';
 
 export default function SettingsModal({ isOpen, onClose, apiBaseUrl = 'http://localhost:5000/api' }) {
-  const [provider, setProvider] = useState('gemini');
-  const [apiKey, setApiKey] = useState('');
-  const [model, setModel] = useState('gemini-2.0-flash');
-  const [temperature, setTemperature] = useState(0.0);
+  const [provider, setProvider] = useState(() => localStorage.getItem('ai_provider') || 'gemini');
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('ai_api_key') || '');
+  const [model, setModel] = useState(() => {
+    const savedProvider = localStorage.getItem('ai_provider') || 'gemini';
+    return localStorage.getItem('ai_model') || (savedProvider === 'openai' ? 'gpt-4o' : 'gemini-2.0-flash');
+  });
+  const [temperature, setTemperature] = useState(() => parseFloat(localStorage.getItem('ai_temperature') || '0.0'));
   const [testStatus, setTestStatus] = useState(null);
   const [isTesting, setIsTesting] = useState(false);
-
-  // Load settings from localStorage
-  useEffect(() => {
-    const savedProvider = localStorage.getItem('ai_provider') || 'gemini';
-    const savedKey = localStorage.getItem('ai_api_key') || '';
-    const savedModel = localStorage.getItem('ai_model') || (savedProvider === 'openai' ? 'gpt-4o' : 'gemini-2.0-flash');
-    const savedTemp = parseFloat(localStorage.getItem('ai_temperature') || '0.0');
-
-    setProvider(savedProvider);
-    setApiKey(savedKey);
-    setModel(savedModel);
-    setTemperature(savedTemp);
-  }, [isOpen]);
 
   if (!isOpen) return null;
 

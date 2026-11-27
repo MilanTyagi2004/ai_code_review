@@ -1,23 +1,32 @@
-import React, { useState, useEffect } from 'react';
-import { History, Download, Trash2, ExternalLink, Calendar, Clock, AlertTriangle, Layers } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { History, Download, Trash2, Calendar, Clock, AlertTriangle } from 'lucide-react';
 
 export default function HistoryTab({ apiBaseUrl = 'http://localhost:5000/api', onLoadPastAnalysis }) {
   const [historyList, setHistoryList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const fetchHistory = () => {
+  const fetchHistory = useCallback(async () => {
     setIsLoading(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/history`);
+      const data = await res.json();
+      setHistoryList(data.history || []);
+    } catch (err) {
+      console.error('Error fetching history:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [apiBaseUrl]);
+
+  useEffect(() => {
+    let active = true;
     fetch(`${apiBaseUrl}/history`)
       .then(res => res.json())
       .then(data => {
-        setHistoryList(data.history || []);
+        if (active) setHistoryList(data.history || []);
       })
-      .catch(err => console.error('Error fetching history:', err))
-      .finally(() => setIsLoading(false));
-  };
-
-  useEffect(() => {
-    fetchHistory();
+      .catch(err => console.error('Error fetching history:', err));
+    return () => { active = false; };
   }, [apiBaseUrl]);
 
   const handleDelete = async (id, e) => {

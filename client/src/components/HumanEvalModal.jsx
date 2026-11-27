@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Star, X, CheckCircle } from 'lucide-react';
+import { X, CheckCircle } from 'lucide-react';
 
 export default function HumanEvalModal({ finding, analysisId, isOpen, onClose, apiBaseUrl = 'http://localhost:5000/api' }) {
   const [clarity, setClarity] = useState(4);
   const [actionability, setActionability] = useState(4);
   const [correctness, setCorrectness] = useState(4);
   const [comments, setComments] = useState('');
-  const [role, setRole] = useState('Student / Peer Reviewer');
+  const [role] = useState('Student / Peer Reviewer');
   const [submitted, setSubmitted] = useState(false);
 
   if (!isOpen || !finding) return null;

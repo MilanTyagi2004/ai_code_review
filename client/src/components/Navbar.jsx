@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Sparkles, GitMerge, FileCode, BarChart3, History, Settings } from 'lucide-react';
+import { ShieldCheck, GitMerge, FileCode, BarChart3, History, Settings } from 'lucide-react';
 
 export default function Navbar({ activeTab, setActiveTab, onOpenSettings, pmdStatus = 'Online' }) {
   return (

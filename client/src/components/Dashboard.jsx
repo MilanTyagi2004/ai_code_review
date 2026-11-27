@@ -4,12 +4,10 @@ import {
   CheckCircle,
   Copy,
   Download,
-  Filter,
   Search,
   ChevronDown,
   ChevronUp,
   Sparkles,
-  Shield,
   GitMerge,
   Star,
   Clock,
@@ -24,7 +22,7 @@ export default function Dashboard({ analysisResult, onRateFinding, onExportJson,
   const [expandedCards, setExpandedCards] = useState({});
   const [copiedId, setCopiedId] = useState(null);
 
-  const findings = analysisResult?.findings || [];
+  const findings = useMemo(() => analysisResult?.findings || [], [analysisResult]);
 
   // Toggle card expansion
   const toggleCard = (id) => {
@@ -350,31 +348,33 @@ export default function Dashboard({ analysisResult, onRateFinding, onExportJson,
                       </div>
                     )}
 
-                    {/* Expected Quality Benefit */}
-                    {finding.expectedBenefit && (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                        <div>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#34d399', textTransform: 'uppercase' }}>
-                            Expected Benefit:
-                          </span>{' '}
-                          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                            {finding.expectedBenefit}
-                          </span>
-                        </div>
-
-                        {/* Qualitative Human Feedback Button */}
-                        <button
-                          id={`rate-finding-btn-${finding.id}`}
-                          className="btn-secondary"
-                          style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
-                          onClick={() => onRateFinding(finding)}
-                          title="Rate explanation clarity and actionability for research dataset"
-                        >
-                          <Star size={12} color="#fbbf24" />
-                          <span>Human Evaluation</span>
-                        </button>
+                    {/* Expected Quality Benefit & Human Evaluation Action */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <div>
+                        {finding.expectedBenefit && (
+                          <>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#34d399', textTransform: 'uppercase' }}>
+                              Expected Benefit:
+                            </span>{' '}
+                            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                              {finding.expectedBenefit}
+                            </span>
+                          </>
+                        )}
                       </div>
-                    )}
+
+                      {/* Qualitative Human Feedback Button */}
+                      <button
+                        id={`rate-finding-btn-${finding.id}`}
+                        className="btn-secondary"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
+                        onClick={() => onRateFinding(finding)}
+                        title="Rate explanation clarity and actionability for research dataset"
+                      >
+                        <Star size={12} color="#fbbf24" />
+                        <span>Human Evaluation</span>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
