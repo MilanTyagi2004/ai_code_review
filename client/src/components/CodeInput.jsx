@@ -266,7 +266,7 @@ export default function CodeInput({
             <FileCode size={18} color="#38bdf8" />
             <span style={{ fontWeight: 600 }}>{fileName}</span>
             <span style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }}>
-              ({code.split('\\n').length} lines)
+              ({code ? code.split('\n').length : 0} lines)
             </span>
           </div>
 
