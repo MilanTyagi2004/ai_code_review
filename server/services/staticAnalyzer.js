@@ -2,15 +2,19 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 
-// Resolve paths to PMD libraries and custom ruleset
-const PROJECT_ROOT = path.resolve('..');
+// Resolve paths relative to this module so execution is independent of process.cwd()
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SERVER_ROOT = path.resolve(__dirname, '..');
+const PROJECT_ROOT = path.resolve(SERVER_ROOT, '..');
 const PMD_HOME = path.join(PROJECT_ROOT, 'tools', 'pmd-bin-7.28.0');
 const CONF_DIR = path.join(PMD_HOME, 'conf');
 const LIB_DIR = path.join(PMD_HOME, 'lib');
-const CLASSPATH = `${CONF_DIR};${LIB_DIR}/*`;
-const RULESET_PATH = path.resolve('config', 'pmd-ruleset.xml');
+const CLASSPATH = `${CONF_DIR}${path.delimiter}${LIB_DIR}/*`;
+const RULESET_PATH = path.join(SERVER_ROOT, 'config', 'pmd-ruleset.xml');
 
 /**
  * Maps PMD priority (1-5) to standardized severity names.

@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 import { runStaticAnalysis } from '../services/staticAnalyzer.js';
 import { sanitizeAndParseLLMJson } from '../services/aiAnalyzer.js';
@@ -9,10 +10,14 @@ import { runHybridAnalysis } from '../services/hybridAnalyzer.js';
 import { exportFindingsAsCsv, saveAnalysis, getAnalysisById } from '../services/db.js';
 import { validateAndParseDataset } from '../services/evaluator.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SAMPLES_DIR = path.resolve(__dirname, '..', '..', 'samples');
+
 describe('1. Static Code Analysis Service (PMD 7)', () => {
 
     test('runs real PMD static analysis on code with intentional smells', async () => {
-        const samplePath = path.resolve('..', 'samples', 'TestSample.java');
+        const samplePath = path.join(SAMPLES_DIR, 'TestSample.java');
         const code = fs.readFileSync(samplePath, 'utf8');
 
         const result = await runStaticAnalysis(code, 'TestSample.java');
@@ -37,7 +42,7 @@ describe('1. Static Code Analysis Service (PMD 7)', () => {
     });
 
     test('returns 0 violations for clean Java code', async () => {
-        const cleanPath = path.resolve('..', 'samples', 'CleanSample.java');
+        const cleanPath = path.join(SAMPLES_DIR, 'CleanSample.java');
         const code = fs.readFileSync(cleanPath, 'utf8');
 
         const result = await runStaticAnalysis(code, 'CleanSample.java');
